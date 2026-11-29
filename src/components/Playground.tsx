@@ -304,12 +304,6 @@ const STATS_POPOVER_WIDTH = 280;
 const DOUBLE_TAP_DELAY_MS = 260;
 const VIEWPORT_MARGIN = 8;
 
-const INTERPRET_STAGES = [
-  { id: 'transcribing', label: 'Transcribing', detail: 'Capturing spoken words…' },
-  { id: 'phrasing', label: 'Phrasing', detail: 'Resolving formulas & chemistry…' },
-  { id: 'formatting', label: 'Formatting', detail: 'Writing notation to document…' },
-] as const;
-
 function clampWidgetPosition(left: number, top: number) {
   if (typeof window === 'undefined') return { left, top };
   const maxLeft = Math.max(VIEWPORT_MARGIN, window.innerWidth - WIDGET_SIZE - VIEWPORT_MARGIN);
@@ -336,7 +330,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
   const [speechState, setSpeechState] = useState<
     'idle' | 'starting' | 'listening' | 'stopping'
   >('idle');
-  const [liveTranscript, setLiveTranscript] = useState('');
+  const [, setLiveTranscript] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
   const [clarificationQuestion, setClarificationQuestion] = useState('');
 
@@ -366,8 +360,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
   const suppressWidgetClickRef = useRef(false);
   const tapTimerRef = useRef<number | null>(null);
   const [showStatsPopover, setShowStatsPopover] = useState(false);
-  const [processingStage, setProcessingStage] = useState<0 | 1 | 2>(0);
-  const [processingSnippet, setProcessingSnippet] = useState('');
+  const [, setProcessingSnippet] = useState('');
   const [dictationStats, setDictationStats] = useState({
     wordsDictated: 0,
     dictationSeconds: 0,
@@ -554,6 +547,12 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
         },
         onMessage: (msg) => {
           setStatusMessage(msg);
+          if (/didn.t catch|no speech|without recognized words/i.test(msg)) {
+            nextStateHadError = true;
+            setStatusMessage("Didn't catch anything. Try again.");
+            setDictationStatus('completed');
+            return;
+          }
           if (
             /blocked|network|could not|unavailable|not support|stopped|without recognized words/i.test(
               msg
@@ -567,6 +566,11 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
           setLiveTranscript(text);
         },
         onComplete: (finalText) => {
+          if (!finalText.trim()) {
+            setStatusMessage("Didn't catch anything. Try again.");
+            setDictationStatus('completed');
+            return;
+          }
           setLiveTranscript('');
           const words = countSpokenWords(finalText);
           if (words > 0) {
@@ -786,27 +790,16 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
 
   const isListening = dictationStatus === 'listening';
   const isProcessing = dictationStatus === 'processing';
-  const showProcessingPanel = speechState === 'stopping' || isProcessing;
-  const isActiveListening = isListening && !showProcessingPanel;
-
+  const [showListeningHint, setShowListeningHint] = useState(false);
   useEffect(() => {
-    if (!showProcessingPanel) {
-      setProcessingStage(0);
-      return;
-    }
-    setProcessingStage(0);
-    const phrasingTimer = window.setTimeout(() => setProcessingStage(1), 450);
-    const formattingTimer = window.setTimeout(() => setProcessingStage(2), 1250);
-    return () => {
-      window.clearTimeout(phrasingTimer);
-      window.clearTimeout(formattingTimer);
-    };
-  }, [showProcessingPanel]);
-
-  const activeProcessingStage = INTERPRET_STAGES[processingStage];
-  const rawSnippet = processingSnippet || liveTranscript.trim();
-  const activeSnippet =
-    rawSnippet.length > 72 ? `${rawSnippet.slice(0, 72)}…` : rawSnippet;
+    if (speechState !== 'listening') { setShowListeningHint(false); return; }
+    setShowListeningHint(true);
+    const timer = window.setTimeout(() => setShowListeningHint(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [speechState]);
+  const showProcessingPanel = speechState === 'stopping' || isProcessing;
+  const microphoneHint = isProcessing ? 'Phrasing…' : speechState === 'stopping' ? 'Finishing…' : showListeningHint ? 'Listening' : '';
+  const isActiveListening = isListening && !showProcessingPanel;
 
   const savings = computeDictationSavings(
     dictationStats.wordsDictated,
@@ -1162,94 +1155,6 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
               )}
             </div>
 
-            {/* Live Transcript Strip (Listening) */}
-            {isChemistryActive && isActiveListening && (
-              <div className="mx-6 sm:mx-8 mb-5 px-4 py-3 rounded-2xl bg-[#F7F6F0] border border-[#20231E]/15 flex items-center justify-between gap-4 print:hidden">
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="w-2 h-2 rounded-full bg-[#B9382C] animate-pulse shrink-0" />
-                  <p className="text-sm text-[#20231E] truncate">
-                    {liveTranscript || 'Listening — speak naturally, then click the circle to stop…'}
-                  </p>
-                </div>
-                <div className="flex items-end gap-[3px] h-4 shrink-0" aria-hidden="true">
-                  <span className="w-[3px] rounded-full bg-[#20231E] smiles-wave-bar-1" />
-                  <span className="w-[3px] rounded-full bg-[#20231E] smiles-wave-bar-3" />
-                  <span className="w-[3px] rounded-full bg-[#20231E] smiles-wave-bar-2" />
-                  <span className="w-[3px] rounded-full bg-[#20231E] smiles-wave-bar-4" />
-                  <span className="w-[3px] rounded-full bg-[#20231E] smiles-wave-bar-2" />
-                </div>
-              </div>
-            )}
-
-            {/* Live Interpretation Progress Panel (Transcribing -> Phrasing -> Formatting) */}
-            {isChemistryActive && showProcessingPanel && (
-              <div
-                role="status"
-                aria-live="polite"
-                className="smiles-step-enter mx-6 sm:mx-8 mb-5 px-4 py-3.5 rounded-2xl bg-[#F7F6F0] border border-[#20231E]/15 space-y-2.5 print:hidden"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-6 h-6 rounded-full bg-[#D7ED9A] border border-[#20231E]/20 flex items-center justify-center shrink-0">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#20231E]" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium text-[#20231E] leading-tight">
-                        {activeProcessingStage.label}…
-                      </div>
-                      <div className="text-xs text-[#4E5349] truncate">
-                        {activeSnippet
-                          ? `“${activeSnippet}”`
-                          : activeProcessingStage.detail}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div
-                    className="flex items-center gap-1.5 flex-wrap"
-                    aria-label="Interpretation progress"
-                  >
-                    {INTERPRET_STAGES.map((stageItem, idx) => {
-                      const isDone = idx < processingStage;
-                      const isCurrent = idx === processingStage;
-                      return (
-                        <span
-                          key={stageItem.id}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-mono text-[10px] uppercase tracking-[0.06em] border transition-colors ${
-                            isCurrent
-                              ? 'bg-[#20231E] border-[#20231E] text-white'
-                              : isDone
-                                ? 'bg-[#D7ED9A]/70 border-[#20231E]/20 text-[#20231E]'
-                                : 'bg-white/80 border-[#20231E]/12 text-[#4E5349]/70'
-                          }`}
-                        >
-                          {isCurrent && (
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#D7ED9A] animate-pulse" />
-                          )}
-                          {isDone && (
-                            <Check className="w-2.5 h-2.5 text-[#20231E]" />
-                          )}
-                          <span>{stageItem.label}</span>
-                        </span>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div
-                  className="h-1 w-full rounded-full bg-[#20231E]/10 overflow-hidden"
-                  aria-hidden="true"
-                >
-                  <div
-                    className="h-full rounded-full bg-[#D7ED9A] transition-all duration-500 ease-out"
-                    style={{
-                      width: `${((processingStage + 1) / INTERPRET_STAGES.length) * 100}%`,
-                    }}
-                  />
-                </div>
-              </div>
-            )}
-
             {/* Non-blocking Clarification or Error Notice */}
             {isChemistryActive && (clarificationQuestion || (dictationStatus === 'error' && statusMessage)) && (
               <div
@@ -1392,7 +1297,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                 !isChemistryActive
                   ? `${currentSubject.label} voice dictation is coming soon`
                   : showProcessingPanel
-                    ? `${activeProcessingStage.label} speech`
+                    ? 'Finishing dictation'
                     : isActiveListening
                       ? 'Stop dictation (drag to move)'
                       : 'Single tap to dictate, double tap for details (drag to move)'
@@ -1404,7 +1309,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                 !isChemistryActive
                   ? `${currentSubject.label} dictation is coming soon`
                   : showProcessingPanel
-                    ? `${activeProcessingStage.label}…`
+                    ? 'Finishing dictation…'
                     : isActiveListening
                       ? 'Tap to stop • Drag anywhere'
                       : 'Single tap to dictate • Double tap for details • Drag anywhere'
@@ -1426,6 +1331,11 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                       : 'cursor-grab hover:shadow-[0_8px_20px_rgba(32,35,30,0.22)]'
               }`}
             >
+              {isChemistryActive && microphoneHint && (
+                <span role="status" aria-live="polite" className="pointer-events-none absolute bottom-full left-1/2 mb-3 -translate-x-1/2 whitespace-nowrap rounded-lg bg-black px-3 py-2 text-xs font-medium text-white shadow-lg">
+                  {microphoneHint}
+                </span>
+              )}
               {isChemistryActive && isActiveListening && (
                 <span
                   aria-hidden="true"
