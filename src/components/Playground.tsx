@@ -492,6 +492,13 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
     } catch (error) {
       if (seq !== requestSeqRef.current) return;
       setProcessingSnippet('');
+      if (mode === 'append') {
+        insertDictatedOutput(rawText, []);
+        setDictationStatus('completed');
+        setClarificationQuestion('Your dictated words were saved. Chemistry conversion failed; review the text before trying again.');
+        setStatusMessage('Dictated text saved.');
+        return;
+      }
       setDictationStatus('error');
       setStatusMessage(
         error instanceof Error
