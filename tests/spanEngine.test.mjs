@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readExactNotation} from '../server/exact-notation.mjs';
+import {readExactNotation, resolveLocalChemistry} from '../server/exact-notation.mjs';
 import {
   applySpanReplacements,
   extractMarkedSpans,
+  getTrailingEquationContinuation,
 } from '../src/services/spanEngine.ts';
 import {
   detectOperatorPreference,
@@ -108,4 +109,73 @@ test('formatters produce accurate Unicode and LaTeX for hydrates, coefficients, 
 
 test('unmarked prose produces zero marked spans', () => {
   assert.deepEqual(extractMarkedSpans('Today I learnt about sulfuric acid.'), []);
+});
+
+test('both formula commands convert only the marked expression in a paragraph', () => {
+  for (const command of ['as formula', 'as a formula']) {
+    const input = `We learned about H2SO4 and H2SO4 ${command} today.`;
+    const spans = extractMarkedSpans(input);
+    assert.equal(spans.length, 1);
+    const [span] = spans;
+    assert.equal(span.requestedKind, 'formula');
+    const parsed = readExactNotation(span.queryText);
+    assert.deepEqual(parsed.reactants, ['H2SO4']);
+    const replacement = formatFormulaUnicode(parsed.reactants[0]);
+    assert.equal(applySpanReplacements(input, [{...span, replacement}]), 'We learned about H2SO4 and H₂SO₄ today.');
+  }
+});
+
+test('equal to, equation commas, and multi-turn trailing equations preserve the full left-hand side', () => {
+  for (const input of [
+    'C u c l2 plus 2 and a o h equal to c u open parenthesis o h close parenthesis 2 plus 2 n a c l as formula',
+    'C u c l2 plus 2 and a o h equals to, Cu(OH)2 plus 2 NaCl as formula',
+  ]) {
+    const spans = extractMarkedSpans(input);
+    assert.equal(spans.length, 1);
+    assert.equal(spans[0].original, input);
+    const parsed = readExactNotation(spans[0].queryText);
+    const operator = detectOperatorPreference(spans[0].queryText, parsed.arrow);
+    const unicode = formatExpressionUnicode({ ...parsed, kind: 'equation', operator });
+    assert.equal(unicode, 'CuCl₂ + 2NaOH = Cu(OH)₂ + 2NaCl');
+  }
+
+  const continued = getTrailingEquationContinuation(
+    'Notes on copper. C u c l2 plus 2 and a o h equals to',
+    'Cu(OH)2 plus 2 NaCl as formula'
+  );
+  assert.ok(continued);
+  assert.equal(continued.replaceFrom, 17);
+  assert.equal(
+    continued.combinedInput,
+    'C u c l2 plus 2 and a o h equals to Cu(OH)2 plus 2 NaCl as formula'
+  );
+});
+
+test('element symbols and speech digit homophones are not truncated as prose stopwords', () => {
+  for (const [phrase, expectedFormula] of [
+    ['K I as a formula', 'KI'],
+    ['I two as a formula', 'I2'],
+    ['Be Cl 2 as a formula', 'BeCl2'],
+    ['H to O as a formula', 'H2O'],
+    ['H 2 S O for as a formula', 'H2SO4'],
+    ['H 2 so 4 as a formula', 'H2SO4'],
+  ]) {
+    const spans = extractMarkedSpans(phrase);
+    assert.equal(spans.length, 1, `Expected 1 span for "${phrase}"`);
+    assert.equal(spans[0].original, phrase);
+    const parsed = resolveLocalChemistry(spans[0].queryText);
+    assert.ok(parsed, `Expected local parse for "${phrase}"`);
+    assert.equal(formatFormulaUnicode(parsed.reactants[0]), expectedFormula.replace(/\d/g, d => ({'2':'₂','4':'₄'}[d] || d)));
+  }
+
+  const eq = 'zinc chloride and sodium sulfide equals zinc sulfide and sodium chloride as equation';
+  const [eqSpan] = extractMarkedSpans(eq);
+  assert.equal(eqSpan.original, eq);
+  const parsedEq = resolveLocalChemistry(eqSpan.queryText);
+  const formattedEq = formatExpressionUnicode({
+    ...parsedEq,
+    kind: 'equation',
+    operator: detectOperatorPreference(eqSpan.queryText, parsedEq.arrow),
+  });
+  assert.equal(formattedEq, 'ZnCl₂ + Na₂S = ZnS + NaCl');
 });

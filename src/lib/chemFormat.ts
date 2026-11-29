@@ -61,7 +61,7 @@ export function detectOperatorPreference(
     return 'reversible';
   }
   const hasExplicitEquals =
-    /\bequals(?:\s+to)?\b|=/i.test(spanText) &&
+    /\bequals?(?:\s+to)?\b|=/i.test(spanText) &&
     !/\b(?:gives|give|yields|yield|produces|produce|forms|form|arrow)\b|->|→|⇌/i.test(
       spanText
     );

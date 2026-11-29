@@ -103,6 +103,7 @@ export interface SpeechProviderAdapter {
 export interface InterpretationEngine {
   checkHealth: () => Promise<EngineHealth>;
   interpretText: (rawText: string, confirmCorrection?: (question:string)=>Promise<boolean>) => Promise<InterpretResult>;
+  prefetchText?: (rawText: string) => void;
   balanceEquation: (
     reactants: string[],
     products: string[]

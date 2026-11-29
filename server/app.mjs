@@ -1,10 +1,9 @@
-import {reviewWithChemPy} from './review-worker.mjs';
 import { installSpeech } from './speech.mjs';
 import express from 'express';
-import { readExactNotation } from './exact-notation.mjs';
+import { readExactNotation, resolveLocalChemistry } from './exact-notation.mjs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { conversionTrigger, validateInterpretation } from './chemistry.mjs';
+import { conversionTrigger, reviewReactionAtoms, validateInterpretation } from './chemistry.mjs';
 
 const schema = {
   type: 'OBJECT',
@@ -64,28 +63,18 @@ export function createApp({apiKey = '', model = 'gemini-2.5-flash', fetchImpl = 
   app.disable('x-powered-by');
   installSpeech(app, {apiKey, model, fetchImpl});
   app.use(express.json({limit: '16kb'}));
-  app.get('/api/health', (_req, res) => res.json({geminiConfigured: Boolean(apiKey), sarvamConfigured: Boolean(process.env.SARVAM_API_KEY), speechConfigured: Boolean(apiKey || process.env.SARVAM_API_KEY), model}));
-  // Reuse common reviews across dictations, including simultaneous identical requests.
-  const reviews = new Map();
-  app.post('/api/review', async (req, res) => {
+  app.get('/api/health', (_req, res) => res.json({geminiConfigured: Boolean(apiKey), sarvamConfigured: false /* Boolean(process.env.SARVAM_API_KEY) */, speechConfigured: Boolean(apiKey), model}));
+  app.post('/api/review', (req, res) => {
     let expression;
     try {
       expression = validateInterpretation({...req.body, kind:'formula', arrow:'forward'});
     } catch {
       return res.status(400).json({error:'Unsupported chemistry notation.'});
     }
-    const {reactants, products} = expression;
-    const key = JSON.stringify([reactants, products]);
     try {
-      if (!reviews.has(key)) {
-        if (reviews.size >= 256) reviews.delete(reviews.keys().next().value);
-        reviews.set(key, reviewWithChemPy(reactants, products));
-      }
-      const result = await reviews.get(key);
-      if (!result.ok) throw Error();
+      const result = reviewReactionAtoms(expression.reactants, expression.products);
       res.json(result);
     } catch {
-      reviews.delete(key);
       res.status(503).json({error:'Atom check unavailable.'});
     }
   });
@@ -100,7 +89,11 @@ export function createApp({apiKey = '', model = 'gemini-2.5-flash', fetchImpl = 
     } catch { return res.status(503).json({error: 'ChemPy is unavailable. The current equation has not changed.'}); }
   });
   let active = 0;
+  const interpretations = new Map();
+  const inflightInterpretations = new Map();
+  const thinkingBudget = Number(process.env.GEMINI_THINKING_BUDGET ?? 0);
   app.post('/api/interpret', async (req, res) => {
+    const start = performance.now();
     const text = req.body?.text;
     if (typeof text !== 'string' || !text.trim() || text.length > 4000) return res.status(400).json({error: 'Enter a request under 4,000 characters.'});
     // Enforced before any paid request; ordinary text never reaches Gemini.
@@ -109,28 +102,72 @@ export function createApp({apiKey = '', model = 'gemini-2.5-flash', fetchImpl = 
       return res.json({kind:'clarification',question:'Which substance comes after the last plus or arrow?'});
     }
     const exact = readExactNotation(text);
-    if (exact) return res.json({...exact, source: 'exact'});
+    if (exact) {
+      res.set('Server-Timing', `interpret;dur=${Math.round(performance.now() - start)}`);
+      return res.json({...exact, source: 'exact'});
+    }
     if (!apiKey) return res.status(503).json({code: 'KEY_NOT_SET', error: 'Gemini key not set. Limited local mode is available.'});
-    if (active >= 2) return res.status(429).json({error: 'Please wait for the current request to finish.'});
+    const localResolved = resolveLocalChemistry(text);
+    if (localResolved) {
+      res.set('Server-Timing', `interpret;dur=${Math.round(performance.now() - start)}`);
+      return res.json({...localResolved, source: 'exact'});
+    }
+    const requestText = text.trim();
+    const cacheKey = requestText.replace(/[.!?]+$/, '').replace(/\s+/g, ' ');
+    if (interpretations.has(cacheKey)) {
+      res.set('Server-Timing', `interpret;dur=${Math.round(performance.now() - start)}`);
+      return res.json(interpretations.get(cacheKey));
+    }
+    const existingFlight = inflightInterpretations.get(cacheKey);
+    if (existingFlight) {
+      const outcome = await existingFlight;
+      res.set('Server-Timing', `interpret;dur=${Math.round(performance.now() - start)}`);
+      return res.status(outcome.status).json(outcome.body);
+    }
+    if (active >= 4) return res.status(429).json({error: 'Please wait for the current request to finish.'});
     active++;
-    try {
-      const response = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json', 'x-goog-api-key': apiKey},
-        body: JSON.stringify({systemInstruction: {parts: [{text: instructions}]}, contents: [{role: 'user', parts: [{text}]}], generationConfig: {temperature: 0, maxOutputTokens: 4096, thinkingConfig: {thinkingBudget: 1024}, responseMimeType: 'application/json', responseSchema: schema}}),
-        signal: AbortSignal.timeout(25000)
-      });
-      if (!response.ok) {
-        const message = response.status === 429 ? 'Gemini usage limit reached. Try again later.' : response.status === 400 || response.status === 403 ? 'Check the Gemini key and project access.' : response.status === 404 ? 'This Gemini model is unavailable. Check GEMINI_MODEL in .env.' : 'Gemini is unavailable. Please retry.';
-        return res.status(502).json({error: message});
+    const flight = (async () => {
+      try {
+        const generationConfig = {
+          temperature: 0,
+          maxOutputTokens: 512,
+          ...(model.includes('2.5') ? {thinkingConfig: {thinkingBudget}} : {}),
+          responseMimeType: 'application/json',
+          responseSchema: schema,
+        };
+        const response = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json', 'x-goog-api-key': apiKey},
+          body: JSON.stringify({systemInstruction: {parts: [{text: instructions}]}, contents: [{role: 'user', parts: [{text: requestText}]}], generationConfig}),
+          signal: AbortSignal.timeout(15000)
+        });
+        if (!response.ok) {
+          const message = response.status === 429 ? 'Gemini usage limit reached. Try again later.' : response.status === 400 || response.status === 403 ? 'Check the Gemini key and project access.' : response.status === 404 ? 'This Gemini model is unavailable. Check GEMINI_MODEL in .env.' : 'Gemini is unavailable. Please retry.';
+          return {status: 502, body: {error: message}};
+        }
+        const data = await response.json();
+        const output = data.candidates?.[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text || '').join('');
+        if (!output) throw new Error('Empty model response');
+        const interpretation = validateInterpretation(JSON.parse(output));
+        if (interpretation.kind === 'formula') {
+          if (interpretations.size >= 100) interpretations.delete(interpretations.keys().next().value);
+          interpretations.set(cacheKey, interpretation);
+        }
+        return {status: 200, body: interpretation};
+      } catch (error) {
+        return {
+          status: error.quotaStatus || 502,
+          body: {error: error.quotaStatus ? error.message : error.name === 'TimeoutError' ? 'Gemini took too long. Please retry.' : 'Could not safely read this formula. Please rephrase; your current formula has not changed.'}
+        };
+      } finally {
+        active--;
+        inflightInterpretations.delete(cacheKey);
       }
-      const data = await response.json();
-      const output = data.candidates?.[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text || '').join('');
-      if (!output) throw new Error('Empty model response');
-      return res.json(validateInterpretation(JSON.parse(output)));
-    } catch (error) {
-      return res.status(502).json({error: error.name === 'TimeoutError' ? 'Gemini took too long. Please retry.' : 'Could not safely read this formula. Please rephrase; your current formula has not changed.'});
-    } finally { active--; }
+    })();
+    inflightInterpretations.set(cacheKey, flight);
+    const outcome = await flight;
+    res.set('Server-Timing', `interpret;dur=${Math.round(performance.now() - start)}`);
+    return res.status(outcome.status).json(outcome.body);
   });
   app.use('/api', (_req, res) => res.status(404).json({error: 'Unknown API route.'}));
   app.use((error, _req, res, next) => {

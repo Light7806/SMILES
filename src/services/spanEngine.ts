@@ -123,6 +123,84 @@ function findClauseStart(text: string, minStart: number, limitEnd: number): numb
   return start;
 }
 
+const EQUATION_OPERATOR_REGEX =
+  /(?:[→⇌=]|->|\b(?:gives?|giving|yields?|produces?|producing|forms?|forming|arrow|equals?(?:\s+to)?|becomes)\b)/i;
+
+function cleanTokenWord(word: string): string {
+  return word.toLowerCase().replace(/^["'“‘(]+|["'”’),.?!]+$/g, '');
+}
+
+function stripTokenPunctuation(word: string): string {
+  return word.replace(/^["'“‘(]+|["'”’),.?!]+$/g, '');
+}
+
+const DIGIT_OR_COUNT_WORD =
+  /^(?:\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|twice|thrice)$/i;
+
+const ELEMENT_WORD_STOP_COLLISIONS = new Set(['i', 'be', 'in', 'at', 'he', 'as', 'no']);
+
+function isChemicalTokenNeighbor(rawWord: string): boolean {
+  const w = stripTokenPunctuation(rawWord);
+  if (!w) return false;
+  if (DIGIT_OR_COUNT_WORD.test(w)) return true;
+  if (/^[()[\]+→⇌=]|->$/.test(w)) return true;
+  if (/^(?:open|close|closed|parenthes(?:is|es)|brackets?|plus|dot)$/i.test(w)) return true;
+  if (/^[A-Za-z]\d+$/.test(w) || /^\d+[A-Za-z]+$/.test(w)) return true;
+  if (/^[A-Z][a-z]?\d*$/.test(w)) return true;
+  if (/^[a-z]$/.test(w)) return true;
+  return false;
+}
+
+function shouldKeepFormulaStopCollision(
+  tokens: Array<{ word: string; start: number; end: number }>,
+  idx: number,
+  cleanWord: string
+): boolean {
+  const prevWord = tokens[idx - 1]?.word || '';
+  const nextWord = tokens[idx + 1]?.word || '';
+  const nextClean = cleanTokenWord(nextWord);
+  const nextNextClean = cleanTokenWord(tokens[idx + 2]?.word || '');
+
+  if (cleanWord === 'and') {
+    if (nextClean === 'aoh' || (nextClean === 'a' && nextNextClean === 'o')) {
+      return true;
+    }
+    const prevBare = stripTokenPunctuation(prevWord);
+    const nextBare = stripTokenPunctuation(nextWord);
+    return (
+      /^[A-Za-z]\d*$/.test(prevBare) &&
+      (/^[A-Za-z]\d*$/.test(nextBare) || isChemicalTokenNeighbor(nextWord))
+    );
+  }
+
+  if (ELEMENT_WORD_STOP_COLLISIONS.has(cleanWord)) {
+    if (isChemicalTokenNeighbor(prevWord) || isChemicalTokenNeighbor(nextWord)) {
+      return true;
+    }
+    const rawBare = stripTokenPunctuation(tokens[idx].word);
+    if (tokens.length === 1 && /^(?:I|Be|In|At|He|As|No)$/.test(rawBare)) {
+      return true;
+    }
+    return false;
+  }
+
+  if (cleanWord === 'to' || cleanWord === 'for') {
+    return (
+      isChemicalTokenNeighbor(prevWord) &&
+      (!nextWord || isChemicalTokenNeighbor(nextWord))
+    );
+  }
+
+  if (cleanWord === 'so') {
+    return (
+      DIGIT_OR_COUNT_WORD.test(nextClean) ||
+      (isChemicalTokenNeighbor(prevWord) && isChemicalTokenNeighbor(nextWord))
+    );
+  }
+
+  return false;
+}
+
 function findFormulaSpanStart(
   text: string,
   clauseStart: number,
@@ -167,12 +245,44 @@ function findFormulaSpanStart(
   for (let idx = tokens.length - 1; idx >= 0; idx--) {
     const token = tokens[idx];
     if (token.word === ',') {
-      if (requestedKind === 'equation' && /(?:[+→=]|\b(?:plus|arrow|giving|gives|yields|bracket)\b)/i.test(trimmedRight) && /(?:^[A-Za-z0-9()]+$|^(?:plus|arrow|open|close)\b)/i.test(tokens[idx - 1]?.word || '') && /^(?:plus|arrow|giving|gives|open|close|[A-Za-z][a-z]?\d*)$/i.test(tokens[idx + 1]?.word || 'plus')) continue;
+      const prevWord = cleanTokenWord(tokens[idx - 1]?.word || '');
+      const nextWord = cleanTokenWord(tokens[idx + 1]?.word || '');
+      const hasOperatorBeforeComma = tokens
+        .slice(0, idx)
+        .some((t) =>
+          /^(?:[+→⇌=]|->|plus|equals?|equal|gives?|giving|yields?|produces?|forms?|arrow)$/i.test(
+            cleanTokenWord(t.word)
+          )
+        );
+      const prevIsEquationJoiner =
+        /^(?:[+→⇌=]|->|plus|and|to|equals?|equal|gives?|giving|yields?|produces?|forms?|arrow|open|close|parenthes(?:is|es)|brackets?)$/i.test(
+          prevWord
+        );
+      const nextIsReactionStart =
+        /^(?:plus|arrow|giving|gives|yields|equals?|equal|open|close)$/i.test(
+          nextWord
+        );
+      if (
+        requestedKind === 'equation' &&
+        !stopWords.has(prevWord) &&
+        !stopWords.has(nextWord) &&
+        (hasOperatorBeforeComma || prevIsEquationJoiner || nextIsReactionStart)
+      ) {
+        continue;
+      }
       firstIncludedIdx = idx + 1;
       break;
     }
-    const cleanWord = token.word.toLowerCase().replace(/^["'“‘(]+|["'”’),.?!]+$/g, '');
-    if (stopWords.has(cleanWord) || ['और','and','फिर','आज','है','लिखो','लिखें','में','हैं'].filter(word => requestedKind === 'formula' || !['और','and'].includes(word)).includes(cleanWord)) {
+    const cleanWord = cleanTokenWord(token.word);
+    const isFormulaStop =
+      stopWords.has(cleanWord) ||
+      ['और','and','फिर','आज','है','लिखो','लिखें','में','हैं']
+        .filter(word => requestedKind === 'formula' || !['और','and'].includes(word))
+        .includes(cleanWord);
+    if (
+      isFormulaStop &&
+      !(requestedKind === 'formula' && shouldKeepFormulaStopCollision(tokens, idx, cleanWord))
+    ) {
       firstIncludedIdx = idx + 1;
       break;
     }
@@ -202,8 +312,14 @@ export function extractMarkedSpans(input: string): MarkedSpan[] {
     const requestedKind = /^(?:equation|समीकरण)$/i.test(match[1] || match[2] || match[3]) ? 'equation' : 'formula';
 
     const clauseStart = findClauseStart(input, prevEnd, markerStart);
-    const spanStart = findFormulaSpanStart(input, clauseStart, markerStart,
-      /(?:[→⇌=]|->|\b(?:gives|giving|yields|arrow|equals)\b)/i.test(input.slice(clauseStart,markerStart)) ? 'equation' : requestedKind);
+    const spanStart = findFormulaSpanStart(
+      input,
+      clauseStart,
+      markerStart,
+      EQUATION_OPERATOR_REGEX.test(input.slice(clauseStart, markerStart))
+        ? 'equation'
+        : requestedKind
+    );
     const body = input.slice(spanStart, markerStart).trim();
 
     if (!body) {
@@ -233,6 +349,36 @@ export function extractMarkedSpans(input: string): MarkedSpan[] {
   }
 
   return spans;
+}
+
+const TRAILING_EQUATION_JOINER_REGEX =
+  /(?:\b(?:equals?(?:\s+to)?|gives?|giving|yields?|produces?|producing|forms?|forming|arrow|plus)|[+=→⇌]|->)\s*$/i;
+
+/**
+ * When a user finishes an equation across two dictation clips, merges the
+ * trailing unfinished reaction clause with the newly dictated marked phrase.
+ */
+export function getTrailingEquationContinuation(
+  documentText: string,
+  newUtterance: string
+): { replaceFrom: number; combinedInput: string } | null {
+  if (!documentText.trim() || !newUtterance.trim()) {
+    return null;
+  }
+  if (extractMarkedSpans(newUtterance).length === 0) {
+    return null;
+  }
+  const clauseStart = findClauseStart(documentText, 0, documentText.length);
+  const trailingClause = documentText.slice(clauseStart);
+  if (!TRAILING_EQUATION_JOINER_REGEX.test(trailingClause)) {
+    return null;
+  }
+  const combinedInput = `${trailingClause.trimEnd()} ${newUtterance.trimStart()}`;
+  const spans = extractMarkedSpans(combinedInput);
+  if (spans.length !== 1 || spans[0].start >= trailingClause.length) {
+    return null;
+  }
+  return { replaceFrom: clauseStart, combinedInput };
 }
 
 /**

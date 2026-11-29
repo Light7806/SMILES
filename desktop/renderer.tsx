@@ -31,8 +31,9 @@ function Widget(){
     clearTimeout(timer.current);stream?.getTracks().forEach(t=>t.stop());setState('Processing');
     try{
      const bytes=new Uint8Array(await new Blob(chunks,{type:'audio/webm'}).arrayBuffer());
-     let binary='';for(const byte of bytes)binary+=String.fromCharCode(byte);
-     const reply=await bridge.request('/api/v1/speech/transcribe',{audio:btoa(binary),mimeType:'audio/webm'});
+     const base64Chunks:string[]=[];
+     for(let i=0;i<bytes.length;i+=8192)base64Chunks.push(String.fromCharCode(...bytes.subarray(i,i+8192)));
+     const reply=await bridge.request('/api/v1/speech/transcribe',{audio:btoa(base64Chunks.join('')),mimeType:'audio/webm'});
      if(reply.status!==200)throw Error(reply.data.error||'Transcription failed');
      setOutput(reply.data.transcript);
      const result=await engine.interpretText(reply.data.transcript, bridge.confirmCorrection);

@@ -1,6 +1,5 @@
-import { validateInterpretation } from '../../server/chemistry.mjs';
-import {readExactNotation} from '../../server/exact-notation.mjs';
-import {COMPOUND_NAMES} from '../../server/compound-names.mjs';
+import { reviewReactionAtoms, validateInterpretation } from '../../server/chemistry.mjs';
+import { resolveLocalChemistry } from '../../server/exact-notation.mjs';
 import { extractLocalStemIntent } from '../../smiles_voice_first_stem_notation_canvas.tsx';
 import {
   detectOperatorPreference,
@@ -12,6 +11,7 @@ import type {
   EngineHealth,
   InterpretationEngine,
   InterpretResult,
+  MarkedSpan,
   SpanClarification,
   SpanReplacement,
   StructuredExpression,
@@ -33,20 +33,85 @@ interface ServerInterpretationPayload {
 }
 
 let expressionCounter = 0;
-const compoundByName = new Map<string, string>();
-for (const [formula, description] of Object.entries(COMPOUND_NAMES)) {
-  const primary = description.split(' (')[0].split(' / ')[0].toLowerCase();
-  compoundByName.set(primary, formula);
-}
-compoundByName.set('glucose', 'C6H12O6');
 
 function nextExpressionId(): string {
   expressionCounter += 1;
   return `expr-${Date.now()}-${expressionCounter}`;
 }
 
+function normalizeSpanCacheKey(queryText: string): string {
+  return queryText.trim().replace(/[.!?]+$/, '').replace(/\s+/g, ' ');
+}
+
+function resolveLocalExact(queryText: string): ServerInterpretationPayload | null {
+  const exact = resolveLocalChemistry(queryText);
+  return exact ? { ...(exact as ServerInterpretationPayload), source: 'exact' } : null;
+}
+
 export function createSmilesEngine(request: typeof fetch = fetch): InterpretationEngine {
   const fetch = request;
+  const resolvedSpans = new Map<string, ServerInterpretationPayload>();
+  const inflightSpans = new Map<
+    string,
+    Promise<{ payload: ServerInterpretationPayload | null; responseOk: boolean }>
+  >();
+
+  async function fetchRemoteSpan(
+    queryText: string
+  ): Promise<{ payload: ServerInterpretationPayload | null; responseOk: boolean }> {
+    const requestText = queryText.trim();
+    const cacheKey = normalizeSpanCacheKey(requestText);
+    const cached = resolvedSpans.get(cacheKey);
+    if (cached) {
+      return { payload: cached, responseOk: true };
+    }
+    const existing = inflightSpans.get(cacheKey);
+    if (existing) {
+      return existing;
+    }
+
+    const flight = (async () => {
+      try {
+        const response = await fetch('/api/interpret', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: requestText }),
+          signal: AbortSignal.timeout(20000),
+        });
+        const payload = (await response.json()) as ServerInterpretationPayload;
+        if (response.ok && payload.kind === 'formula') {
+          if (resolvedSpans.size >= 64) {
+            const oldestKey = resolvedSpans.keys().next().value;
+            if (oldestKey !== undefined) resolvedSpans.delete(oldestKey);
+          }
+          resolvedSpans.set(cacheKey, payload);
+        }
+        return { payload, responseOk: response.ok };
+      } catch (error) {
+        const message =
+          error instanceof Error && error.name === 'TimeoutError'
+            ? 'Interpretation timed out. Your document has not changed.'
+            : 'Could not reach the SMILES server. Start the app with npm run dev.';
+        throw new Error(message);
+      } finally {
+        inflightSpans.delete(cacheKey);
+      }
+    })();
+
+    inflightSpans.set(cacheKey, flight);
+    return flight;
+  }
+
+  async function resolveSpan(
+    span: MarkedSpan
+  ): Promise<{ payload: ServerInterpretationPayload | null; responseOk: boolean }> {
+    const exact = resolveLocalExact(span.queryText);
+    if (exact) {
+      return { payload: exact, responseOk: true };
+    }
+    return fetchRemoteSpan(span.queryText);
+  }
+
   return {
     async checkHealth(): Promise<EngineHealth> {
       try {
@@ -72,6 +137,14 @@ export function createSmilesEngine(request: typeof fetch = fetch): Interpretatio
       }
     },
 
+    prefetchText(rawText: string): void {
+      const spans = extractMarkedSpans(rawText);
+      for (const span of spans) {
+        if (resolveLocalExact(span.queryText)) continue;
+        void fetchRemoteSpan(span.queryText).catch(() => {});
+      }
+    },
+
     async interpretText(rawText: string, confirmCorrection?: (question: string) => Promise<boolean>): Promise<InterpretResult> {
       const spans = extractMarkedSpans(rawText);
 
@@ -87,6 +160,13 @@ export function createSmilesEngine(request: typeof fetch = fetch): Interpretatio
         };
       }
 
+      const spanOutcomes = await Promise.all(
+        spans.map(async (span) => ({
+          span,
+          ...(await resolveSpan(span)),
+        }))
+      );
+
       const reviewNotes: string[] = [];
       const replacements: SpanReplacement[] = [];
       const expressions: AppliedExpression[] = [];
@@ -94,33 +174,7 @@ export function createSmilesEngine(request: typeof fetch = fetch): Interpretatio
       let usedLocalFallback = false;
       let usedExactEngine = false;
 
-      for (const span of spans) {
-        let serverPayload: ServerInterpretationPayload | null = null;
-        let responseOk = false;
-
-        const name = span.queryText.replace(/\s+as\s+(?:a\s+|an\s+)?formula[.!?]?\s*$/i, '').trim().toLowerCase();
-        const known = name !== span.queryText.trim().toLowerCase() && compoundByName.get(name);
-        const exact = readExactNotation(known ? known + ' as formula' : span.queryText);
-        if (exact) {
-          serverPayload = {...exact, source: 'exact'};
-          responseOk = true;
-        } else try {
-          const response = await fetch('/api/interpret', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text: span.queryText }),
-            signal: AbortSignal.timeout(30000),
-          });
-          serverPayload = (await response.json()) as ServerInterpretationPayload;
-          responseOk = response.ok;
-        } catch (error) {
-          const message =
-            error instanceof Error && error.name === 'TimeoutError'
-              ? 'Interpretation timed out. Your document has not changed.'
-              : 'Could not reach the SMILES server. Start the app with npm run dev.';
-          throw new Error(message);
-        }
-
+      for (const { span, payload: serverPayload, responseOk } of spanOutcomes) {
         if (!responseOk && serverPayload?.code !== 'KEY_NOT_SET') {
           throw new Error(
             serverPayload?.error || 'Could not safely interpret this expression.'
@@ -178,34 +232,37 @@ export function createSmilesEngine(request: typeof fetch = fetch): Interpretatio
           assumption: validated.assumption,
         };
 
-        // Equation reviews compare the two sides. Single formulas were already validated above.
-        if (structured.products.length > 0) try {
-          const response = await fetch('/api/review', {
-            method: 'POST', headers: {'Content-Type':'application/json'},
-            body: JSON.stringify({reactants:structured.reactants, products:structured.products}),
-            signal: AbortSignal.timeout(15000)
-          });
-          if (!response.ok) throw Error();
-          const report = await response.json();
-          if (report.message) {
-            const edit = report.suggestion;
-            const validTarget = edit && Number.isInteger(edit.index) &&
-              structured.products[edit.index] === edit.from;
-            let accepted = false;
-            if (validTarget && confirmCorrection) {
-              const question = report.message + ' Change ' + edit.from + ' to ' + edit.to + '?';
-              accepted = await confirmCorrection(question);
-              if (accepted) {
-                const products = [...structured.products];
-                products[edit.index] = edit.to;
-                validateInterpretation({...validated, products});
-                structured.products = products;
+        // Equation reviews compare the two sides deterministically in-memory (<0.1 ms).
+        if (structured.products.length > 0) {
+          try {
+            const report = reviewReactionAtoms(structured.reactants, structured.products) as {
+              message?: string;
+              suggestion?: { index: number; from: string; to: string };
+            };
+            if (report.message) {
+              const edit = report.suggestion;
+              const validTarget =
+                edit &&
+                Number.isInteger(edit.index) &&
+                structured.products[edit.index] === edit.from;
+              let accepted = false;
+              if (validTarget && confirmCorrection) {
+                const question = report.message + ' Change ' + edit.from + ' to ' + edit.to + '?';
+                accepted = await confirmCorrection(question);
+                if (accepted) {
+                  const products = [...structured.products];
+                  products[edit.index] = edit.to;
+                  validateInterpretation({ ...validated, products });
+                  structured.products = products;
+                }
               }
+              reviewNotes.push(
+                accepted ? 'Product corrected. Coefficients kept as dictated.' : report.message
+              );
             }
-            reviewNotes.push(accepted ? 'Product corrected. Coefficients kept as dictated.' : report.message);
+          } catch {
+            reviewNotes.push('Atom check unavailable.');
           }
-        } catch {
-          reviewNotes.push('Atom check unavailable.');
         }
 
         const unicode = formatExpressionUnicode(structured);

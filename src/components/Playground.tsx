@@ -19,8 +19,8 @@ import {
   formatSecondsCompact,
 } from '../lib/dictationStats.ts';
 import { createSmilesEngine } from '../services/engineAdapter.ts';
-import { browserFirstSpeechAdapter, sarvamSpeechAdapter } from '../services/speechAdapter.ts';
-import { extractMarkedSpans } from '../services/spanEngine.ts';
+import { webSpeechAdapter } from '../services/speechAdapter.ts';
+import { extractMarkedSpans, getTrailingEquationContinuation } from '../services/spanEngine.ts';
 import type {
   ActiveSpeechSession,
   AppliedExpression,
@@ -301,7 +301,6 @@ function formatTextWithSubscriptsForPrint(text: string): React.ReactNode[] {
 
 const WIDGET_SIZE = 56;
 const STATS_POPOVER_WIDTH = 280;
-const DOUBLE_TAP_DELAY_MS = 260;
 const VIEWPORT_MARGIN = 8;
 
 function clampWidgetPosition(left: number, top: number) {
@@ -358,7 +357,6 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
     pointerId: -1,
   });
   const suppressWidgetClickRef = useRef(false);
-  const tapTimerRef = useRef<number | null>(null);
   const [showStatsPopover, setShowStatsPopover] = useState(false);
   const [, setProcessingSnippet] = useState('');
   const [dictationStats, setDictationStats] = useState({
@@ -376,6 +374,8 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
   const speechStateRef = useRef<'idle' | 'starting' | 'listening' | 'stopping'>('idle');
   const requestSeqRef = useRef(0);
   const selectionRef = useRef<{ start: number; end: number } | null>(null);
+  const liveTranscriptRef = useRef('');
+  const prefetchTimerRef = useRef<number | null>(null);
   const documentStateRef = useRef<DocumentSnapshot>({
     text: documentText,
     expressions: appliedExpressions,
@@ -395,9 +395,40 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
     });
     return () => {
       active = false;
+      if (prefetchTimerRef.current !== null) {
+        window.clearTimeout(prefetchTimerRef.current);
+      }
       sessionRef.current?.dispose();
     };
   }, [engine]);
+
+  const schedulePrefetch = (transcriptText: string, immediate = false) => {
+    if (prefetchTimerRef.current !== null) {
+      window.clearTimeout(prefetchTimerRef.current);
+      prefetchTimerRef.current = null;
+    }
+    const trimmed = transcriptText.trim();
+    if (!trimmed || !engine.prefetchText) return;
+    const currentDoc = documentStateRef.current;
+    const sel = selectionRef.current;
+    const isAtDocumentEnd =
+      !sel || (sel.start === currentDoc.text.length && sel.end === currentDoc.text.length);
+    const continuation = isAtDocumentEnd
+      ? getTrailingEquationContinuation(currentDoc.text, trimmed)
+      : null;
+    const candidate = continuation ? continuation.combinedInput : trimmed;
+    if (extractMarkedSpans(candidate).length === 0) return;
+
+    if (immediate) {
+      engine.prefetchText(candidate);
+      return;
+    }
+    if (!/(?:formula|equation|सूत्र|समीकरण)[.!?]*$/i.test(trimmed)) return;
+    prefetchTimerRef.current = window.setTimeout(() => {
+      prefetchTimerRef.current = null;
+      engine.prefetchText?.(candidate);
+    }, 700);
+  };
 
   const [hasSelection, setHasSelection] = useState(false);
 
@@ -450,18 +481,51 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
     mode: 'append' | 'replace-document' | 'load-example'
   ) => {
     const seq = ++requestSeqRef.current;
+    const initialDoc = documentStateRef.current;
+    const sel = selectionRef.current;
+    const isAtDocumentEnd =
+      !sel || (sel.start === initialDoc.text.length && sel.end === initialDoc.text.length);
+    const continuation =
+      mode === 'append' && isAtDocumentEnd
+        ? getTrailingEquationContinuation(initialDoc.text, rawText)
+        : null;
+
     setDictationStatus('processing');
     setProcessingSnippet(rawText.trim());
     setClarificationQuestion('');
     setStatusMessage('Interpreting scientific notation…');
 
     try {
-      const result = await engine.interpretText(rawText, async question => seq === requestSeqRef.current && window.confirm(question));
+      const confirmHandler = async (question: string) =>
+        seq === requestSeqRef.current && window.confirm(question);
+      let result = await engine.interpretText(
+        continuation ? continuation.combinedInput : rawText,
+        confirmHandler
+      );
       if (seq !== requestSeqRef.current) return;
+
+      let appliedContinuation = Boolean(
+        continuation && result.expressions.length > 0 && result.clarifications.length === 0
+      );
+      if (continuation && !appliedContinuation) {
+        result = await engine.interpretText(rawText, confirmHandler);
+        if (seq !== requestSeqRef.current) return;
+      }
 
       const currentDoc = documentStateRef.current;
       if (mode === 'append') {
-        insertDictatedOutput(result.outputText, result.expressions);
+        if (appliedContinuation && continuation) {
+          pushUndo(currentDoc);
+          setDocumentText(
+            `${currentDoc.text.slice(0, continuation.replaceFrom)}${result.outputText}`
+          );
+          if (result.expressions.length > 0) {
+            setAppliedExpressions((prev) => [...prev, ...result.expressions]);
+          }
+          selectionRef.current = null;
+        } else {
+          insertDictatedOutput(result.outputText, result.expressions);
+        }
       } else if (mode === 'replace-document') {
         if (result.outputText !== currentDoc.text) {
           pushUndo(currentDoc);
@@ -506,11 +570,12 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
     if (dictationStatus === 'processing') return;
 
     if (speechStateRef.current !== 'idle') {
+      schedulePrefetch(liveTranscriptRef.current, true);
       sessionRef.current?.stop();
       return;
     }
 
-    const provider = browserFirstSpeechAdapter(Boolean(health?.sarvamConfigured && sarvamSpeechAdapter.isSupported()));
+    const provider = webSpeechAdapter;
     if (!provider.isSupported()) {
       setDictationStatus('error');
       setStatusMessage(
@@ -520,6 +585,11 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
     }
 
     sessionRef.current?.dispose();
+    if (prefetchTimerRef.current !== null) {
+      window.clearTimeout(prefetchTimerRef.current);
+      prefetchTimerRef.current = null;
+    }
+    liveTranscriptRef.current = '';
     setClarificationQuestion('');
     setLiveTranscript('');
     setProcessingSnippet('');
@@ -554,7 +624,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
             return;
           }
           if (
-            /blocked|network|could not|unavailable|not support|stopped|without recognized words/i.test(
+            /blocked|network|could not|unavailable|not support|stopped|without recognized words|disconnected/i.test(
               msg
             )
           ) {
@@ -563,9 +633,16 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
           }
         },
         onTranscript: (text) => {
+          liveTranscriptRef.current = text;
           setLiveTranscript(text);
+          schedulePrefetch(text, false);
         },
         onComplete: (finalText) => {
+          if (prefetchTimerRef.current !== null) {
+            window.clearTimeout(prefetchTimerRef.current);
+            prefetchTimerRef.current = null;
+          }
+          liveTranscriptRef.current = '';
           if (!finalText.trim()) {
             setStatusMessage("Didn't catch anything. Try again.");
             setDictationStatus('completed');
@@ -610,12 +687,12 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
       return;
     }
 
+    if (prefetchTimerRef.current !== null) {
+      window.clearTimeout(prefetchTimerRef.current);
+      prefetchTimerRef.current = null;
+    }
     if (speechStateRef.current !== 'idle') {
       sessionRef.current?.stop();
-    }
-    if (tapTimerRef.current !== null) {
-      window.clearTimeout(tapTimerRef.current);
-      tapTimerRef.current = null;
     }
     setShowStatsPopover(false);
     setActiveSubject(nextSubject);
@@ -726,9 +803,6 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
     return () => {
       window.removeEventListener('resize', onResize);
       window.removeEventListener('keydown', onKeyDown);
-      if (tapTimerRef.current !== null) {
-        window.clearTimeout(tapTimerRef.current);
-      }
     };
   }, []);
 
@@ -757,10 +831,6 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
     if (!drag.moved && Math.hypot(dx, dy) > 4) {
       drag.moved = true;
       setIsDraggingWidget(true);
-      if (tapTimerRef.current !== null) {
-        window.clearTimeout(tapTimerRef.current);
-        tapTimerRef.current = null;
-      }
     }
     if (drag.moved) {
       setDragPos(clampWidgetPosition(drag.originLeft + dx, drag.originTop + dy));
@@ -790,29 +860,8 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
       return;
     }
     if (isProcessing || speechState === 'stopping') return;
-
-    // While listening, a single tap stops dictation immediately.
-    if (speechStateRef.current !== 'idle') {
-      if (tapTimerRef.current !== null) {
-        window.clearTimeout(tapTimerRef.current);
-        tapTimerRef.current = null;
-      }
-      handleMicButtonClick();
-      return;
-    }
-
-    // Idle: double-tap toggles dictation details; single tap starts dictation.
-    if (tapTimerRef.current !== null) {
-      window.clearTimeout(tapTimerRef.current);
-      tapTimerRef.current = null;
-      setShowStatsPopover((prev) => !prev);
-      return;
-    }
-
-    tapTimerRef.current = window.setTimeout(() => {
-      tapTimerRef.current = null;
-      handleMicButtonClick();
-    }, DOUBLE_TAP_DELAY_MS);
+    setShowStatsPopover(false);
+    handleMicButtonClick();
   };
 
   const isListening = dictationStatus === 'listening';
@@ -1323,6 +1372,11 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
               onPointerUp={finishWidgetDrag}
               onPointerCancel={finishWidgetDrag}
               onClick={handleWidgetClick}
+              onContextMenu={(e) => {
+                if (!isChemistryActive) return;
+                e.preventDefault();
+                setShowStatsPopover((prev) => !prev);
+              }}
               aria-label={
                 !isChemistryActive
                   ? `${currentSubject.label} voice dictation is coming soon`
@@ -1330,7 +1384,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                     ? 'Finishing dictation'
                     : isActiveListening
                       ? 'Stop dictation (drag to move)'
-                      : 'Single tap to dictate, double tap for details (drag to move)'
+                      : 'Tap to dictate (drag to move)'
               }
               aria-pressed={isChemistryActive ? isActiveListening : undefined}
               aria-expanded={isChemistryActive ? showStatsPopover : undefined}
@@ -1342,7 +1396,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                     ? 'Finishing dictation…'
                     : isActiveListening
                       ? 'Tap to stop • Drag anywhere'
-                      : 'Single tap to dictate • Double tap for details • Drag anywhere'
+                      : 'Tap to dictate • Right-click for details • Drag anywhere'
               }
               style={
                 isChemistryActive && dragPos
@@ -1392,9 +1446,20 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
           </div>
 
           <p className="text-xs text-[#4E5349] text-center">
-            {isChemistryActive
-              ? 'Single tap to dictate · Double tap for details · Drag anywhere'
-              : `${currentSubject.label} dictation is coming soon · Select Chemistry above to dictate`}
+            {isChemistryActive ? (
+              <>
+                Tap to dictate · Drag anywhere ·{' '}
+                <button
+                  type="button"
+                  onClick={() => setShowStatsPopover((prev) => !prev)}
+                  className="underline decoration-[#20231E]/30 hover:text-[#20231E] cursor-pointer"
+                >
+                  Dictation details
+                </button>
+              </>
+            ) : (
+              `${currentSubject.label} dictation is coming soon · Select Chemistry above to dictate`
+            )}
           </p>
         </div>
 

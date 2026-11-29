@@ -82,3 +82,13 @@ test('disposing detaches callbacks and releases recognition', () => {
   assert.equal(s.recognition.onresult, null);
   assert.equal(s.recognition.aborted, true);
 });
+test('stop completes promptly with interim text if browser onend stalls', async () => {
+  const s = setup({stopTimeoutMs: 25});
+  s.session.start();
+  s.recognition.onstart();
+  s.recognition.onresult({results: [result('zinc chloride as formula', false)]});
+  s.session.stop();
+  await new Promise(resolve => setTimeout(resolve, 60));
+  assert.deepEqual(s.completed, ['zinc chloride as formula']);
+  assert.equal(s.states.at(-1), 'idle');
+});

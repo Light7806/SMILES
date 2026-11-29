@@ -47,3 +47,19 @@ test('formula checker accepts nested groups and rejects malformed/unsupported no
   for (const value of ['H2SO4', 'Ca(OH)2', 'K4[Fe(CN)6]', 'Fe2(SO4)3', 'CuSO4·5H2O', 'K4[Fe(CN)6]·3H2O']) assert.equal(validateFormula(value), value);
   for (const value of ['Ca(OH]2', 'H0', 'Xx2', 'H2O!', '(OH', '()', '2H2O', 'CuSO4·0H2O', 'CuSO4·', 'SO4^2-']) assert.throws(() => validateFormula(value), value);
 });
+test('interpret sets zero thinking budget for speed and deduplicates simultaneous identical calls', async () => {
+  let calls = 0;
+  const result = {kind: 'formula', reactants: ['CuSO4'], products: [], arrow: 'forward'};
+  await withServer({apiKey: 'test-secret', fetchImpl: async (_url, options) => {
+    calls++;
+    const body = JSON.parse(options.body);
+    assert.equal(body.generationConfig.thinkingConfig.thinkingBudget, 0);
+    await new Promise(r => setTimeout(r, 20));
+    return Response.json({candidates: [{content: {parts: [{text: JSON.stringify(result)}]}}]});
+  }}, async post => {
+    const [a, b] = await Promise.all([post('copper blue salt as formula'), post('copper blue salt as formula')]);
+    assert.deepEqual(a, {status: 200, data: result});
+    assert.deepEqual(b, {status: 200, data: result});
+    assert.equal(calls, 1);
+  });
+});

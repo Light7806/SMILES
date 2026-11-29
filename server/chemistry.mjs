@@ -55,7 +55,7 @@ export function normalizeFormulaCase(formula) {
   try { validateFormula(formula); return formula; } catch { /* attempt case recovery */ }
   if (typeof formula !== 'string') return formula;
   // Plain names such as "water" must never become an element sequence.
-  if (!/\d/.test(formula) || /[a-z]{4,}/.test(formula)) return formula;
+  if (!/\d/.test(formula) || /[a-z]{6,}/.test(formula)) return formula;
   const normalized = formula.replace(/[A-Za-z]+/g, run => {
     const memo = new Map();
     function split(index) {
@@ -120,4 +120,84 @@ export function validateInterpretation(value) {
   return {kind: 'formula', reactants, products, arrow: value.arrow,
     ...(left.coefficients.some(n => n !== 1) || right.coefficients.some(n => n !== 1) ? {reactantCoeffs: left.coefficients, productCoeffs: right.coefficients} : {}),
     ...(typeof value.assumption === 'string' && value.assumption.trim() ? {assumption: value.assumption.slice(0, 500)} : {})};
+}
+
+function parseGroupAtoms(formula, startIndex = 0, closeChar = undefined) {
+  const counts = {};
+  let i = startIndex;
+  while (i < formula.length && formula[i] !== closeChar) {
+    let subCounts;
+    if (formula[i] === '(' || formula[i] === '[') {
+      const inner = parseGroupAtoms(formula, i + 1, formula[i] === '(' ? ')' : ']');
+      subCounts = inner.counts;
+      i = inner.nextIndex;
+    } else {
+      const match = formula.slice(i).match(/^[A-Z][a-z]?/);
+      if (!match || !elements.has(match[0])) throw new Error('Unknown element or unsupported formula notation.');
+      subCounts = {[match[0]]: 1};
+      i += match[0].length;
+    }
+    const multMatch = formula.slice(i).match(/^\d+/);
+    const mult = multMatch ? Number(multMatch[0]) : 1;
+    if (multMatch) i += multMatch[0].length;
+    for (const [el, n] of Object.entries(subCounts)) {
+      counts[el] = (counts[el] || 0) + n * mult;
+    }
+  }
+  if (closeChar) {
+    if (formula[i] !== closeChar) throw new Error('A bracket is missing or mismatched.');
+    i++;
+  }
+  return {counts, nextIndex: i};
+}
+
+export function parseFormulaAtoms(formula) {
+  validateFormula(formula);
+  const totals = {};
+  const parts = formula.split('·');
+  parts.forEach((part, index) => {
+    const match = index > 0 ? part.match(/^([1-9]\d*)?([A-Z].*)$/) : null;
+    const mult = match && match[1] ? Number(match[1]) : 1;
+    const body = match ? match[2] : part;
+    const {counts} = parseGroupAtoms(body);
+    for (const [el, n] of Object.entries(counts)) {
+      totals[el] = (totals[el] || 0) + n * mult;
+    }
+  });
+  return totals;
+}
+
+export function reviewReactionAtoms(reactants, products) {
+  const composition = {};
+  for (const formula of [...reactants, ...products]) {
+    composition[formula] = parseFormulaAtoms(formula);
+  }
+  const report = {ok: true, composition};
+  if (!products.length) return report;
+
+  const left = new Set(reactants.flatMap(f => Object.keys(composition[f])));
+  const right = new Set(products.flatMap(f => Object.keys(composition[f])));
+  const missing = [...left].filter(el => !right.has(el)).sort();
+  const extra = [...right].filter(el => !left.has(el)).sort();
+  if (!missing.length && !extra.length) return report;
+
+  const notes = [];
+  if (missing.length) notes.push(`${missing.join(', ')} appears only on the left.`);
+  if (extra.length) notes.push(`${extra.join(', ')} appears only on the right.`);
+  report.message = notes.join(' ');
+
+  const sortedLeft = [...reactants].sort();
+  const sortedRight = [...products].sort();
+  for (const [chloride, hydroxide] of [['AlCl3', 'Al(OH)3'], ['FeCl3', 'Fe(OH)3']]) {
+    const other = chloride === 'AlCl3' ? 'Fe(OH)3' : 'Al(OH)3';
+    if (
+      sortedLeft.length === 2 &&
+      sortedRight.length === 2 &&
+      JSON.stringify(sortedLeft) === JSON.stringify([chloride, 'NaOH'].sort()) &&
+      JSON.stringify(sortedRight) === JSON.stringify([other, 'NaCl'].sort())
+    ) {
+      report.suggestion = {index: products.indexOf(other), from: other, to: hydroxide};
+    }
+  }
+  return report;
 }

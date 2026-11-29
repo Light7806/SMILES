@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readExactNotation} from '../server/exact-notation.mjs';
+import {readExactNotation, resolveLocalChemistry} from '../server/exact-notation.mjs';
 import {validateInterpretation} from '../server/chemistry.mjs';
 test('leading coefficients survive validation twice and remain separate from subscripts', () => {
   const result = readExactNotation('2 H2 + O2 equals to 2 H2O as equation');
@@ -46,4 +46,53 @@ test('equations accept spoken letters, names and mixed species', () => {
     assert.deepEqual(result.reactants, ['FeCl3','NaOH']);
     assert.deepEqual(result.products, ['Fe(OH)3','NaCl']);
   }
+});
+
+test('spaced CuCl2 and "and a o h" recovery parse cleanly in formulas and equations', () => {
+  const fromSpoken = readExactNotation(
+    'C u c l2 plus 2 and a o h equals to c u open parenthesis o h close parenthesis 2 plus 2 n a c l as formula'
+  );
+  assert.deepEqual(fromSpoken.reactants, ['CuCl2', 'NaOH']);
+  assert.deepEqual(fromSpoken.reactantCoeffs, [1, 2]);
+  assert.deepEqual(fromSpoken.products, ['Cu(OH)2', 'NaCl']);
+  assert.deepEqual(fromSpoken.productCoeffs, [1, 2]);
+
+  const withSubscript = readExactNotation(
+    'C u c l 2 plus 2 n a o h equal to Cu(OH)₂ + 2NaCl as equation'
+  );
+  assert.deepEqual(withSubscript.reactants, ['CuCl2', 'NaOH']);
+  assert.deepEqual(withSubscript.reactantCoeffs, [1, 2]);
+  assert.deepEqual(withSubscript.products, ['Cu(OH)2', 'NaCl']);
+  assert.deepEqual(withSubscript.productCoeffs, [1, 2]);
+
+  const hyphenated = readExactNotation(
+    'B a c l 2 plus n a 2 so4 Arrow b-a-so4 plus 2 NaCl as formula'
+  );
+  assert.deepEqual(hyphenated.reactants, ['BaCl2', 'Na2SO4']);
+  assert.deepEqual(hyphenated.products, ['BaSO4', 'NaCl']);
+  assert.deepEqual(hyphenated.productCoeffs, [1, 2]);
+  assert.equal(hyphenated.arrow, 'forward');
+});
+
+test('local chemistry resolver handles named salts, ionic formulas, lowercase, parentheses, and phonetic digits', () => {
+  assert.deepEqual(resolveLocalChemistry('zinc chloride as formula').reactants, ['ZnCl2']);
+  assert.deepEqual(resolveLocalChemistry('sodium sulfide as formula').reactants, ['Na2S']);
+  assert.deepEqual(resolveLocalChemistry('zinc chloride plus sodium sulfide as formula').reactants, ['ZnCl2', 'Na2S']);
+  const rxn = resolveLocalChemistry('zinc chloride and sodium sulfide equals zinc sulfide and sodium chloride as equation');
+  assert.deepEqual(rxn.reactants, ['ZnCl2', 'Na2S']);
+  assert.deepEqual(rxn.products, ['ZnS', 'NaCl']);
+
+  assert.deepEqual(resolveLocalChemistry('iron three chloride as formula').reactants, ['FeCl3']);
+  assert.equal(resolveLocalChemistry('iron chloride as formula'), null);
+  assert.equal(readExactNotation('water as formula'), null);
+
+  assert.deepEqual(readExactNotation('zncl2 as formula').reactants, ['ZnCl2']);
+  assert.deepEqual(readExactNotation('n a 2 s as formula').reactants, ['Na2S']);
+  assert.deepEqual(readExactNotation('Mg parenthesis O H 2 as formula').reactants, ['Mg(OH)2']);
+  assert.deepEqual(readExactNotation('Al 2 parenthesis S O 4 3 as formula').reactants, ['Al2(SO4)3']);
+  assert.deepEqual(readExactNotation('H to O as formula').reactants, ['H2O']);
+  assert.deepEqual(readExactNotation('H 2 S O for as formula').reactants, ['H2SO4']);
+  const leadingNaoh = readExactNotation('2 and a o h plus CuCl2 equals Cu(OH)2 plus 2 NaCl as equation');
+  assert.deepEqual(leadingNaoh.reactants, ['NaOH', 'CuCl2']);
+  assert.deepEqual(leadingNaoh.reactantCoeffs, [2, 1]);
 });
