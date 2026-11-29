@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readExactNotation} from '../server/exact-notation.mjs';
 import {
   applySpanReplacements,
   extractMarkedSpans,
@@ -11,6 +12,17 @@ import {
   formatFormulaUnicode,
   unicodeDocumentToLatex,
 } from '../src/lib/chemFormat.ts';
+
+test('as formula preserves the full spoken equals equation after an unmarked sentence', () => {
+  const prefix = 'An earlier attempt. ';
+  const phrase = 'Mgcl2 plus 2 and aoh equals to mg parenthesis oh 2 plus 2 NaCl as formula';
+  const [span] = extractMarkedSpans(prefix + phrase);
+  assert.equal(span.original, phrase);
+  const result = readExactNotation(span.queryText);
+  const notation = formatExpressionUnicode({...result, kind: 'equation', operator: detectOperatorPreference(span.queryText, result.arrow)});
+  assert.equal(notation, 'MgCl₂ + 2NaOH = Mg(OH)₂ + 2NaCl');
+  assert.equal(applySpanReplacements(prefix + phrase, [{...span, replacement: notation}]), prefix + notation);
+});
 
 test('extractMarkedSpans isolates inline marked phrases without rewriting surrounding prose', () => {
   const input =

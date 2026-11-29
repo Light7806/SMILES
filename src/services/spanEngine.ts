@@ -203,7 +203,7 @@ export function extractMarkedSpans(input: string): MarkedSpan[] {
 
     const clauseStart = findClauseStart(input, prevEnd, markerStart);
     const spanStart = findFormulaSpanStart(input, clauseStart, markerStart,
-      /(?:→|->|⇌|\bgives\b|\bgiving\b|\byields\b|\barrow\b)/i.test(input.slice(clauseStart,markerStart)) ? 'equation' : requestedKind);
+      /(?:[→⇌=]|->|\b(?:gives|giving|yields|arrow|equals)\b)/i.test(input.slice(clauseStart,markerStart)) ? 'equation' : requestedKind);
     const body = input.slice(spanStart, markerStart).trim();
 
     if (!body) {

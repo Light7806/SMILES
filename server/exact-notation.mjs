@@ -28,6 +28,13 @@ export function readExactNotation(text) {
     .replace(/\bclose[ds]?\s+brackets?\b/gi, ')')
     .replace(/\s*,\s*/g, ' ');
   if (/[→⇌=]|->/.test(body)) {
+    // Use a sodium-bearing product and an explicitly spoken hydroxide group
+    // as corroboration before repairing the recognizer's "and aoh".
+    const productText = body.split(/→|⇌|=|->/).at(-1);
+    if (/\bNa[A-Z]/.test(productText) && /\bparenthes(?:is|es)\s+o\s*h\b/i.test(productText)) {
+      body = body.replace(/(\+\s*(?:\d+\s+)?)and\s+aoh\b/gi, '$1NaOH');
+    }
+    body = body.replace(/\bparenthes(?:is|es)\s+o\s*h\s+(\d+)\b/gi, '(OH)$1');
     body = body.replace(/\b(?:and|aur)\b|और/gi, '+');
     body = body.split(/(⇌|→|<=>|<->|->|=|\+)/).map(part => {
       const species = part.trim();
