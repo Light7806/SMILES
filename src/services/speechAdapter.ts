@@ -30,6 +30,7 @@ export const webSpeechAdapter: SpeechProviderAdapter = {
     }
     return createSpeechSession({
       Recognition,
+      continuous: !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent),
       onState: handlers.onState,
       onMessage: handlers.onMessage,
       onTranscript: handlers.onTranscript,

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSpeechSession} from '../src/speech.mjs';
 
-function setup() {
+function setup(options = {}) {
   let recognition;
   const states = [], messages = [], completed = [], transcripts = [];
   class Recognition {
@@ -11,10 +11,30 @@ function setup() {
     stop() { this.stopped = true; }
     abort() { this.aborted = true; }
   }
-  const session = createSpeechSession({Recognition, onState: v => states.push(v), onMessage: v => messages.push(v), onComplete: v => completed.push(v), onTranscript: v => transcripts.push(v)});
+  const session = createSpeechSession({Recognition, onState: v => states.push(v), onMessage: v => messages.push(v), onComplete: v => completed.push(v), onTranscript: v => transcripts.push(v), ...options});
   return {session, recognition, states, messages, completed, transcripts};
 }
 const result = (text, isFinal) => Object.assign([{transcript: text}], {isFinal});
+
+test('phone utterance replaces retained hypotheses and completes once', () => {
+  const s = setup({continuous: false});
+  s.session.start();
+  assert.equal(s.recognition.continuous, false);
+  s.recognition.onresult({results: [result('potassium', false)]});
+  s.recognition.onresult({results: [result('potassium', false), result('potassium permanganate', false)]});
+  s.recognition.onresult({results: [result('potassium', false), result('potassium permanganate as a formula', true)]});
+  assert.equal(s.transcripts.at(-1), 'potassium permanganate as a formula');
+  s.recognition.onend();
+  s.recognition.onend();
+  assert.deepEqual(s.completed, ['potassium permanganate as a formula']);
+});
+
+test('phone preserves repetition actually present in a single transcript', () => {
+  const s = setup({continuous: false});
+  s.recognition.onresult({results: [result('very very good', true)]});
+  s.recognition.onend();
+  assert.deepEqual(s.completed, ['very very good']);
+});
 
 test('network error stays visible after end and submits no formula', () => {
   const s = setup();

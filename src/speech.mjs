@@ -12,11 +12,11 @@ export function speechErrorMessage(code) {
 }
 
 // One active session, no automatic retries after permission/network failures.
-export function createSpeechSession({Recognition, onState, onMessage, onTranscript, onComplete}) {
+export function createSpeechSession({Recognition, onState, onMessage, onTranscript, onComplete, continuous = true}) {
   const recognition = new Recognition();
   recognition.lang = 'en-IN';
   recognition.interimResults = true;
-  recognition.continuous = true;
+  recognition.continuous = continuous;
   let failed = false;
   let ended = false;
   let stopping = false;
@@ -25,10 +25,20 @@ export function createSpeechSession({Recognition, onState, onMessage, onTranscri
     if (ended || failed) return;
     if (stopping) { recognition.stop(); return; }
     onState('listening');
-    onMessage('Listening — speak your whole request, then click Stop to send it.');
+    onMessage(continuous ? 'Listening — speak your whole request, then click Stop to send it.' : 'Listening — speak your phrase. A pause finishes dictation, or tap Stop.');
   };
   recognition.onresult = event => {
     if (ended || failed) return;
+    if (!continuous) {
+      // A phone session captures one utterance. Some mobile recognizers retain
+      // earlier hypotheses in results; the latest hypothesis replaces them.
+      const latest = event.results[event.results.length - 1];
+      if (!latest) return;
+      const text = latest[0].transcript.trim();
+      if (latest.isFinal) finalText = text;
+      onTranscript(text);
+      return;
+    }
     const finals = [];
     const interim = [];
     // Results include earlier segments in this session. Rebuild, do not duplicate.
