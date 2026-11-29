@@ -1,0 +1,35 @@
+{
+  "appId": "in.smiles.dictation",
+  "productName": "SMILES",
+  "directories": {
+    "output": "release"
+  },
+  "files": [
+    "desktop/main.cjs",
+    "desktop/preload.cjs",
+    "desktop-dist/**/*",
+    "package.json",
+    "desktop/insertion.cjs",
+    "desktop/windows-input.ps1",
+    "desktop/icon.ico",
+    "desktop/icon.png",
+    "desktop/backend.json"
+  ],
+  "win": {
+    "target": "nsis",
+    "icon": "desktop/icon.ico"
+  },
+  "asarUnpack": [
+    "desktop/windows-input.ps1"
+  ],
+  "compression": "store",
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowElevation": false,
+    "createDesktopShortcut": "always",
+    "createStartMenuShortcut": true,
+    "shortcutName": "SMILES",
+    "artifactName": "SMILES-Setup.exe"
+  }
+}

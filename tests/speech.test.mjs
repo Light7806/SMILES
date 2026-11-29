@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createSpeechSession} from '../src/speech.mjs';
+
+function setup() {
+  let recognition;
+  const states = [], messages = [], completed = [], transcripts = [];
+  class Recognition {
+    constructor() { recognition = this; }
+    start() {}
+    stop() { this.stopped = true; }
+    abort() { this.aborted = true; }
+  }
+  const session = createSpeechSession({Recognition, onState: v => states.push(v), onMessage: v => messages.push(v), onComplete: v => completed.push(v), onTranscript: v => transcripts.push(v)});
+  return {session, recognition, states, messages, completed, transcripts};
+}
+const result = (text, isFinal) => Object.assign([{transcript: text}], {isFinal});
+
+test('network error stays visible after end and submits no formula', () => {
+  const s = setup();
+  s.session.start();
+  s.recognition.onstart();
+  s.recognition.onerror({error: 'network'});
+  s.recognition.onend();
+  assert.match(s.messages.at(-1), /speech service.*network/);
+  assert.equal(s.states.at(-1), 'idle');
+  assert.deepEqual(s.completed, []);
+});
+test('continuous listening collects segments and submits once on stop/end', () => {
+  const s = setup();
+  s.session.start();
+  s.recognition.onstart();
+  assert.equal(s.recognition.continuous, true);
+  s.recognition.onresult({results: [result('H two', true), result('S O', false)]});
+  s.recognition.onresult({results: [result('H two', true), result('S O four as formula', true)]});
+  assert.deepEqual(s.completed, []);
+  assert.equal(s.states.at(-1), 'listening');
+  s.session.stop();
+  s.recognition.onend();
+  s.recognition.onend();
+  assert.deepEqual(s.completed, ['H two S O four as formula']);
+});
+test('ending without words gives a message, not invented input', () => {
+  const s = setup();
+  s.session.start();
+  s.recognition.onend();
+  assert.match(s.messages.at(-1), /without recognized words/);
+  assert.deepEqual(s.completed, []);
+});
+test('cancel while starting stops again when the service starts', () => {
+  const s = setup();
+  s.session.start();
+  s.session.stop();
+  s.recognition.onstart();
+  assert.equal(s.recognition.stopped, true);
+  assert.equal(s.states.at(-1), 'stopping');
+});
+test('disposing detaches callbacks and releases recognition', () => {
+  const s = setup();
+  s.session.start();
+  s.session.dispose();
+  assert.equal(s.recognition.onresult, null);
+  assert.equal(s.recognition.aborted, true);
+});

@@ -1,0 +1,125 @@
+const {createInsertion}=require('./insertion.cjs');
+const {app,BrowserWindow,ipcMain,globalShortcut,dialog,clipboard,Menu,screen}=require('electron');
+const path=require('node:path');
+const fs=require('node:fs');
+const defaultBackend = require('./backend.json').origin;
+let win,config,configPath,insertion,dragOrigin=null,topTimer=null;
+function clampToDisplay(x,y){
+  const displays=screen.getAllDisplays();
+  const target=displays.find(d=>{const a=d.workArea;return x>=a.x&&x<=a.x+a.width-56&&y>=a.y&&y<=a.y+a.height-56;})||screen.getPrimaryDisplay();
+  const a=target.workArea;
+  return {x:Math.min(Math.max(Math.round(x),a.x),a.x+a.width-56),y:Math.min(Math.max(Math.round(y),a.y),a.y+a.height-56)};
+}
+if(!app.requestSingleInstanceLock()) app.quit();
+else {
+app.setAppUserModelId('in.smiles.dictation');
+app.on('second-instance',()=>{
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  const [x,y] = win.getPosition();
+  const position = clampToDisplay(x,y);
+  win.setPosition(position.x,position.y);
+  win.show();
+  win.setAlwaysOnTop(true,'screen-saver',1);
+  win.moveTop();
+  win.focus();
+});
+app.whenReady().then(()=>{
+  configPath=path.join(app.getPath('userData'),'settings.json');
+  try {config=JSON.parse(fs.readFileSync(configPath,'utf8'));} catch {config={backend:defaultBackend,microphone:false};}
+  const bounds=screen.getPrimaryDisplay().workArea;
+  const startPos=Number.isFinite(config.x)&&Number.isFinite(config.y)
+    ? clampToDisplay(config.x,config.y)
+    : clampToDisplay(bounds.x+bounds.width-360,bounds.y+bounds.height-380);
+  win=new BrowserWindow({width:56,height:56,transparent:true,hasShadow:false,x:startPos.x,y:startPos.y,alwaysOnTop:true,frame:false,resizable:false,skipTaskbar:false,backgroundColor:'#00000000',icon:path.join(__dirname,'icon.ico'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true}});
+  const keepOnTop=()=>{
+    if(!win||win.isDestroyed()||!win.isVisible())return;
+    win.setAlwaysOnTop(true,'screen-saver',1);
+  };
+  win.setAlwaysOnTop(true,'screen-saver',1);
+  win.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true});
+  win.on('show',keepOnTop);
+  win.on('blur',keepOnTop);
+  const clampExisting=()=>{
+    if(!win||win.isDestroyed())return;
+    const b=win.getBounds();
+    const pos=clampToDisplay(b.x,b.y);
+    if(pos.x!==b.x||pos.y!==b.y)win.setBounds({x:pos.x,y:pos.y,width:56,height:56});
+    keepOnTop();
+  };
+  screen.on('display-metrics-changed',clampExisting);
+  screen.on('display-removed',clampExisting);
+  topTimer=setInterval(keepOnTop,2000);
+  topTimer.unref();
+  win.loadFile(path.join(__dirname,'../desktop-dist/index.html'));
+  const trusted=contents=>contents===win.webContents;
+  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  win.webContents.on('will-navigate',event=>event.preventDefault());
+  win.webContents.session.setPermissionCheckHandler((contents,permission)=>trusted(contents)&&permission==='media'&&config.microphone===true);
+  win.webContents.session.setPermissionRequestHandler(async(contents,permission,callback,details)=>{
+    if(!trusted(contents)||permission!=='media'||details.mediaTypes?.includes('video')) return callback(false);
+    if(!config.microphone){
+      const result=await dialog.showMessageBox(win,{type:'question',buttons:['Allow microphone','Not now'],defaultId:0,cancelId:1,message:'Allow SMILES to record when you press the microphone?',detail:'Audio is sent to your configured SMILES backend for transcription. Recording stops when you press Stop or after 25 seconds. Nothing is recorded while idle.'});
+      config.microphone=result.response===0;
+      fs.writeFileSync(configPath,JSON.stringify(config));
+    }
+    callback(config.microphone);
+  });
+  insertion=createInsertion({script:path.join(__dirname.replace('app.asar','app.asar.unpacked'),'windows-input.ps1')});
+  function guard(event){if(!trusted(event.sender)||event.senderFrame!==win.webContents.mainFrame)throw Error('Untrusted request');}
+  ipcMain.on('drag-start',event=>{
+    guard(event);
+    if(!win||win.isDestroyed())return;
+    const b=win.getBounds();
+    const pt=screen.getCursorScreenPoint();
+    dragOrigin={winX:b.x,winY:b.y,cursorX:pt.x,cursorY:pt.y};
+  });
+  ipcMain.on('drag-move',event=>{
+    guard(event);
+    if(!dragOrigin||!win||win.isDestroyed())return;
+    const pt=screen.getCursorScreenPoint();
+    const pos=clampToDisplay(dragOrigin.winX+(pt.x-dragOrigin.cursorX),dragOrigin.winY+(pt.y-dragOrigin.cursorY));
+    win.setBounds({x:pos.x,y:pos.y,width:56,height:56});
+  });
+  ipcMain.on('drag-end',event=>{
+    guard(event);
+    dragOrigin=null;
+    if(!win||win.isDestroyed())return;
+    const b=win.getBounds();
+    config.x=b.x;config.y=b.y;
+    try{fs.writeFileSync(configPath,JSON.stringify(config));}catch{}
+    keepOnTop();
+  });
+  ipcMain.on('badge-menu',(event,text,status)=>{
+    guard(event);
+    Menu.buildFromTemplate([
+      {label:String(status).slice(0,160),enabled:false},
+      {label:'Copy last dictation',enabled:typeof text==='string' && text.length>0,click:()=>clipboard.writeText(text.slice(0,20000))},
+      {label:'Quit SMILES',click:()=>app.quit()}
+    ]).popup({window:win});
+  });
+  ipcMain.handle('settings',event=>{guard(event);return {backend:config.backend,shortcut:globalShortcut.isRegistered('Control+Space')};});
+  ipcMain.handle('backend',(event,value)=>{guard(event);const url=new URL(value);if(url.protocol!=='https:'&&!(url.protocol==='http:'&&['localhost','127.0.0.1'].includes(url.hostname)))throw Error('Use HTTPS or localhost.');if(url.username||url.password)throw Error('Credentials are not allowed in the URL.');config.backend=url.origin;fs.writeFileSync(configPath,JSON.stringify(config));return config.backend;});
+  ipcMain.handle('request',async(event,route,body)=>{
+    guard(event);
+    if(!['/api/health','/api/interpret','/api/balance','/api/review','/api/v1/speech/transcribe'].includes(route))throw Error('Unsupported endpoint');
+    if(body&&JSON.stringify(body).length>5500000)throw Error('Recording is too large');
+    const response=await fetch(config.backend+route,{method:body?'POST':'GET',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(45000)});
+    return {status:response.status,data:await response.json()};
+  });
+  ipcMain.handle('capture-target',async event=>{guard(event);try{return await insertion.capture();}catch{return false;}});
+  ipcMain.handle('insert',async(event,text)=>{guard(event);try{return await insertion.insert(text);}catch(error){return {inserted:false,message:error.message};}});
+  ipcMain.handle('confirm-correction', async (event, question)=>{
+    guard(event);
+    if (typeof question !== 'string' || question.length > 500) return false;
+    const answer = await dialog.showMessageBox(win,{type:'question',message:question,
+      buttons:['Keep dictation','Change product'], defaultId:0, cancelId:0});
+    return answer.response === 1;
+  });
+  ipcMain.handle('copy',(event,text)=>{guard(event);if(typeof text!=='string'||text.length>20000)throw Error('Invalid text');clipboard.writeText(text);return true;});
+  ipcMain.on('quit',event=>{guard(event);app.quit();});
+  globalShortcut.register('Control+Space',()=>win.webContents.send('toggle'));
+});
+app.on('will-quit',()=>{if(topTimer)clearInterval(topTimer);globalShortcut.unregisterAll();insertion?.close();});
+app.on('window-all-closed',()=>app.quit());
+}

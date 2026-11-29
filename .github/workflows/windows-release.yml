@@ -1,0 +1,35 @@
+name: Package hosted Windows app
+on:
+  workflow_dispatch:
+    inputs:
+      backend:
+        description: Public HTTPS origin of the deployed SMILES service
+        required: true
+      tag:
+        description: New release tag
+        required: true
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Set public backend
+        env:
+          SERVICE_URL: ${{ inputs.backend }}
+        run: |
+          node -e "const u=new URL(process.env.SERVICE_URL);if(u.protocol!=='https:'||u.username||u.password)throw Error('Use a public HTTPS origin');require('fs').writeFileSync('desktop/backend.json',JSON.stringify({origin:u.origin}))"
+      - run: npm ci
+      - run: npm run desktop:package -- --publish never
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ELECTRON_BUILDER_PUBLISH: never
+      - name: Publish downloadable installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: gh release create "$env:RELEASE_TAG" release/SMILES-Setup.exe --target "$env:GITHUB_SHA" --title "SMILES for Windows" --notes "Windows installer for the hosted chemistry dictation service."
