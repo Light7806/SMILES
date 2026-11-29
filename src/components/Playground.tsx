@@ -517,7 +517,8 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
       return;
     }
 
-    const provider = health?.sarvamConfigured && sarvamSpeechAdapter.isSupported() ? sarvamSpeechAdapter : webSpeechAdapter;
+    const provider = webSpeechAdapter.isSupported() || !health?.sarvamConfigured
+      ? webSpeechAdapter : sarvamSpeechAdapter;
     if (!provider.isSupported()) {
       setDictationStatus('error');
       setStatusMessage(

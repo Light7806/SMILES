@@ -1,4 +1,6 @@
 import { validateInterpretation } from '../../server/chemistry.mjs';
+import {readExactNotation} from '../../server/exact-notation.mjs';
+import {COMPOUND_NAMES} from '../../server/compound-names.mjs';
 import { extractLocalStemIntent } from '../../smiles_voice_first_stem_notation_canvas.tsx';
 import {
   detectOperatorPreference,
@@ -31,6 +33,12 @@ interface ServerInterpretationPayload {
 }
 
 let expressionCounter = 0;
+const compoundByName = new Map<string, string>();
+for (const [formula, description] of Object.entries(COMPOUND_NAMES)) {
+  const primary = description.split(' (')[0].split(' / ')[0].toLowerCase();
+  compoundByName.set(primary, formula);
+}
+compoundByName.set('glucose', 'C6H12O6');
 
 function nextExpressionId(): string {
   expressionCounter += 1;
@@ -90,7 +98,13 @@ export function createSmilesEngine(request: typeof fetch = fetch): Interpretatio
         let serverPayload: ServerInterpretationPayload | null = null;
         let responseOk = false;
 
-        try {
+        const name = span.queryText.replace(/\s+as\s+(?:a\s+|an\s+)?formula[.!?]?\s*$/i, '').trim().toLowerCase();
+        const known = name !== span.queryText.trim().toLowerCase() && compoundByName.get(name);
+        const exact = readExactNotation(known ? known + ' as formula' : span.queryText);
+        if (exact) {
+          serverPayload = {...exact, source: 'exact'};
+          responseOk = true;
+        } else try {
           const response = await fetch('/api/interpret', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -164,7 +178,8 @@ export function createSmilesEngine(request: typeof fetch = fetch): Interpretatio
           assumption: validated.assumption,
         };
 
-        try {
+        // Equation reviews compare the two sides. Single formulas were already validated above.
+        if (structured.products.length > 0) try {
           const response = await fetch('/api/review', {
             method: 'POST', headers: {'Content-Type':'application/json'},
             body: JSON.stringify({reactants:structured.reactants, products:structured.products}),
