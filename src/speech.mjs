@@ -12,7 +12,7 @@ export function speechErrorMessage(code) {
 }
 
 // One active session, no automatic retries after permission/network failures.
-export function createSpeechSession({Recognition, onState, onMessage, onTranscript, onComplete, continuous = true}) {
+export function createSpeechSession({Recognition, onState, onMessage, onTranscript, onComplete, onUnavailable, continuous = true}) {
   const recognition = new Recognition();
   recognition.lang = 'en-IN';
   recognition.interimResults = true;
@@ -21,6 +21,7 @@ export function createSpeechSession({Recognition, onState, onMessage, onTranscri
   let ended = false;
   let stopping = false;
   let finalText = '';
+  let receivedResult = false;
   recognition.onstart = () => {
     if (ended || failed) return;
     if (stopping) { recognition.stop(); return; }
@@ -29,6 +30,7 @@ export function createSpeechSession({Recognition, onState, onMessage, onTranscri
   };
   recognition.onresult = event => {
     if (ended || failed) return;
+    receivedResult = true;
     if (!continuous) {
       // A phone session captures one utterance. Some mobile recognizers retain
       // earlier hypotheses in results; the latest hypothesis replaces them.
@@ -50,6 +52,11 @@ export function createSpeechSession({Recognition, onState, onMessage, onTranscri
   };
   recognition.onerror = event => {
     if (ended) return;
+    if (onUnavailable && !stopping && !receivedResult && ['network', 'service-not-allowed', 'language-not-supported'].includes(event.error)) {
+      ended = true;
+      onUnavailable();
+      return;
+    }
     failed = true;
     onState('idle');
     onMessage(speechErrorMessage(event.error));

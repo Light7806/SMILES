@@ -15,13 +15,33 @@ function getBrowserRecognitionCtor(): unknown {
  * Wraps the existing Web Speech API session controller (src/speech.mjs)
  * behind a provider-independent interface.
  */
+export function browserFirstSpeechAdapter(allowFallback: boolean): SpeechProviderAdapter {
+  if (!allowFallback) return webSpeechAdapter;
+  if (!webSpeechAdapter.isSupported()) return sarvamSpeechAdapter;
+  return {
+    ...webSpeechAdapter,
+    createSession(handlers) {
+      const browser = createBrowserSession(handlers, () => {
+        browser.dispose();
+        active = sarvamSpeechAdapter.createSession(handlers);
+        active.start();
+      });
+      let active = browser;
+      return {start: () => active.start(), stop: () => active.stop(), dispose: () => active.dispose()};
+    },
+  };
+}
+
 export const webSpeechAdapter: SpeechProviderAdapter = {
   providerId: 'web-speech',
   label: 'Browser Speech (en-IN)',
   isSupported() {
     return Boolean(getBrowserRecognitionCtor());
   },
-  createSession(handlers: SpeechStartHandlers): ActiveSpeechSession {
+  createSession: createBrowserSession,
+};
+
+function createBrowserSession(handlers: SpeechStartHandlers, onUnavailable?: () => void): ActiveSpeechSession {
     const Recognition = getBrowserRecognitionCtor();
     if (!Recognition) {
       throw new Error(
@@ -30,14 +50,14 @@ export const webSpeechAdapter: SpeechProviderAdapter = {
     }
     return createSpeechSession({
       Recognition,
+      onUnavailable,
       continuous: !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent),
       onState: handlers.onState,
       onMessage: handlers.onMessage,
       onTranscript: handlers.onTranscript,
       onComplete: handlers.onComplete,
     });
-  },
-};
+}
 
 export const sarvamSpeechAdapter: SpeechProviderAdapter = {
   providerId: 'sarvam-ai',

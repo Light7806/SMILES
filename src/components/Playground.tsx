@@ -19,7 +19,7 @@ import {
   formatSecondsCompact,
 } from '../lib/dictationStats.ts';
 import { createSmilesEngine } from '../services/engineAdapter.ts';
-import { webSpeechAdapter, sarvamSpeechAdapter } from '../services/speechAdapter.ts';
+import { browserFirstSpeechAdapter, sarvamSpeechAdapter } from '../services/speechAdapter.ts';
 import { extractMarkedSpans } from '../services/spanEngine.ts';
 import type {
   ActiveSpeechSession,
@@ -399,10 +399,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
     };
   }, [engine]);
 
-  const unmarkedSpans = useMemo(
-    () => extractMarkedSpans(documentText),
-    [documentText]
-  );
+  const [hasSelection, setHasSelection] = useState(false);
 
   const latexPreview = useMemo(
     () => unicodeDocumentToLatex(documentText, appliedExpressions),
@@ -482,13 +479,9 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
         selectionRef.current = null;
       }
 
-      if (result.clarifications.length > 0) {
-        setClarificationQuestion(result.clarifications[0].question);
-      }
-
       setProcessingSnippet('');
       setDictationStatus('completed');
-      setStatusMessage(result.statusNote);
+      setStatusMessage(result.clarifications.length ? '' : result.statusNote);
     } catch (error) {
       if (seq !== requestSeqRef.current) return;
       setProcessingSnippet('');
@@ -517,8 +510,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
       return;
     }
 
-    const provider = webSpeechAdapter.isSupported() || !health?.sarvamConfigured
-      ? webSpeechAdapter : sarvamSpeechAdapter;
+    const provider = browserFirstSpeechAdapter(Boolean(health?.sarvamConfigured && sarvamSpeechAdapter.isSupported()));
     if (!provider.isSupported()) {
       setDictationStatus('error');
       setStatusMessage(
@@ -687,9 +679,36 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
     }
   };
 
-  const handleConvertInline = () => {
-    if (!documentText.trim() || unmarkedSpans.length === 0) return;
-    void runInterpretation(documentText, 'replace-document');
+  const handleConvertInline = async () => {
+    const range = selectionRef.current;
+    if (!range || !hasSelection || isProcessing) return;
+    const {start, end} = range;
+    const selected = documentText.slice(start, end);
+    if (!selected.trim()) return;
+    const seq = ++requestSeqRef.current;
+    setClarificationQuestion('');
+    setStatusMessage('');
+    setDictationStatus('processing');
+    try {
+      const phrase = selected.trim();
+      const query = extractMarkedSpans(phrase).length ? phrase : phrase + ' as formula';
+      const result = await engine.interpretText(query);
+      if (seq !== requestSeqRef.current) return;
+      const current = documentStateRef.current;
+      if (current.text === documentText && result.expressions.length && !result.clarifications.length) {
+        pushUndo(current);
+        setDocumentText(documentText.slice(0, start) + selected.replace(phrase, () => result.outputText) + documentText.slice(end));
+        setAppliedExpressions(prev => [...prev, ...result.expressions]);
+      }
+      setDictationStatus('ready');
+    } catch {
+      if (seq === requestSeqRef.current) {
+        setStatusMessage('Could not convert the selection. Please try again.');
+        setDictationStatus('error');
+      }
+    } finally {
+      setHasSelection(false);
+    }
   };
 
   useEffect(() => {
@@ -1030,14 +1049,15 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
               </div>
 
               <div className="flex items-center flex-wrap gap-2.5">
-                {isChemistryActive && unmarkedSpans.length > 0 && !isListening && !isProcessing && (
+                {isChemistryActive && hasSelection && !isListening && !isProcessing && (
                   <button
                     type="button"
                     onClick={handleConvertInline}
+                    onMouseDown={event => event.preventDefault()}
                     className="smiles-btn-lift inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#D7ED9A] hover:bg-[#cde685] text-[#20231E] text-xs font-medium border border-[#20231E]/20"
                   >
                     <Sparkles className="w-3 h-3" />
-                    <span>Convert marked phrase</span>
+                    <span>Convert selection</span>
                   </button>
                 )}
 
@@ -1074,6 +1094,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                     ref={textareaRef}
                     value={documentText}
                     onChange={(e) => {
+                      setHasSelection(false);
                       setDocumentText(e.target.value);
                       if (dictationStatus === 'completed') {
                         setDictationStatus('ready');
@@ -1086,13 +1107,14 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                     }}
                     onSelect={(e) => {
                       const target = e.currentTarget;
+                      setHasSelection(Boolean(target.value.slice(target.selectionStart, target.selectionEnd).trim()));
                       selectionRef.current = {
                         start: target.selectionStart ?? documentText.length,
                         end: target.selectionEnd ?? documentText.length,
                       };
                     }}
                     onKeyDown={(e) => {
-                      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && unmarkedSpans.length > 0) {
+                      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && hasSelection) {
                         e.preventDefault();
                         handleConvertInline();
                       }
