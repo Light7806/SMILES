@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { Menu, Moon, Sun, X } from 'lucide-react';
 
 interface NavbarProps {
   onNavigatePlayground: () => void;
   onNavigateDownload: () => void;
+  isDark: boolean;
+  onToggleTheme: () => void;
 }
 
 export function WindowsGlyph({ className = 'w-3.5 h-3.5' }: { className?: string }) {
@@ -19,7 +21,12 @@ export function WindowsGlyph({ className = 'w-3.5 h-3.5' }: { className?: string
   );
 }
 
-export function Navbar({ onNavigatePlayground, onNavigateDownload }: NavbarProps) {
+export function Navbar({
+  onNavigatePlayground,
+  onNavigateDownload,
+  isDark,
+  onToggleTheme,
+}: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -36,27 +43,29 @@ export function Navbar({ onNavigatePlayground, onNavigateDownload }: NavbarProps
     { label: 'Playground', href: '#playground' },
   ];
 
+  const themeToggleLabel = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+
   return (
     <header
       className={`sticky top-0 z-40 transition-all duration-300 print:hidden ${
         scrolled
-          ? 'bg-[#F7F6F0]/80 backdrop-blur-md border-b border-[#20231E]/15 shadow-[0_8px_24px_-18px_rgba(32,35,30,0.2)]'
-          : 'bg-[#F7F6F0]/95 border-b border-[#20231E]/[0.07]'
+          ? 'bg-[#F7F6F0]/80 dark:bg-[#121411]/85 backdrop-blur-md border-b border-[#20231E]/15 dark:border-[#F2F0E8]/15 shadow-[0_8px_24px_-18px_rgba(32,35,30,0.2)] dark:shadow-[0_8px_24px_-18px_rgba(0,0,0,0.65)]'
+          : 'bg-[#F7F6F0]/95 dark:bg-[#121411]/95 border-b border-[#20231E]/[0.07] dark:border-[#F2F0E8]/[0.08]'
       }`}
     >
       <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-6">
         <a
           href="#top"
-          className="text-[22px] font-bold tracking-[-0.04em] text-[#20231E] select-none flex items-baseline"
+          className="text-[22px] font-bold tracking-[-0.04em] text-[#20231E] dark:text-[#F2F0E8] select-none flex items-baseline"
           aria-label="SMILES home"
         >
           <span>smiles</span>
-          <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#20231E] ml-0.5 mb-0.5" />
+          <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#20231E] dark:bg-[#D7ED9A] ml-0.5 mb-0.5" />
         </a>
 
         <nav
           aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-8 text-sm font-medium text-[#4E5349]"
+          className="hidden md:flex items-center gap-8 text-sm font-medium text-[#4E5349] dark:text-[#A8AEA2]"
         >
           {navItems.map((item) => (
             <a
@@ -68,38 +77,70 @@ export function Navbar({ onNavigatePlayground, onNavigateDownload }: NavbarProps
                   onNavigatePlayground();
                 }
               }}
-              className="hover:text-[#20231E] transition-colors"
+              className="hover:text-[#20231E] dark:hover:text-[#F2F0E8] transition-colors"
             >
               {item.label}
             </a>
           ))}
         </nav>
 
-        <div className="hidden md:flex items-center">
+        <div className="hidden md:flex items-center gap-2.5">
           <button
             type="button"
             onClick={onNavigateDownload}
-            className="smiles-btn-lift inline-flex items-center gap-2 px-4 py-2 rounded-full bg-transparent hover:bg-[#D7ED9A]/45 text-[#20231E] text-xs font-semibold tracking-tight border border-[#20231E]"
+            className="smiles-btn-lift inline-flex items-center gap-2 px-4 py-2 rounded-full bg-transparent hover:bg-[#D7ED9A]/45 dark:hover:bg-[#D7ED9A]/15 text-[#20231E] dark:text-[#F2F0E8] text-xs font-semibold tracking-tight border border-[#20231E] dark:border-[#F2F0E8]/35"
           >
             <WindowsGlyph className="w-3.5 h-3.5" />
             <span>Download for Windows</span>
           </button>
+
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={themeToggleLabel}
+            aria-pressed={isDark}
+            title={themeToggleLabel}
+            className="smiles-btn-lift inline-flex items-center justify-center w-9 h-9 rounded-full bg-transparent hover:bg-[#D7ED9A]/45 dark:hover:bg-[#F2F0E8]/10 text-[#20231E] dark:text-[#F2F0E8] border border-[#20231E]/25 dark:border-[#F2F0E8]/25 transition-colors"
+          >
+            {isDark ? (
+              <Sun className="w-4 h-4 text-[#D7ED9A]" />
+            ) : (
+              <Moon className="w-4 h-4" />
+            )}
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setMobileOpen((prev) => !prev)}
-          aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-          aria-expanded={mobileOpen}
-          className="md:hidden p-2 rounded-xl text-[#20231E] hover:bg-[#20231E]/5 transition-colors"
-        >
-          {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </button>
+        <div className="flex md:hidden items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={themeToggleLabel}
+            aria-pressed={isDark}
+            title={themeToggleLabel}
+            className="p-2 rounded-xl text-[#20231E] dark:text-[#F2F0E8] hover:bg-[#20231E]/5 dark:hover:bg-[#F2F0E8]/10 transition-colors"
+          >
+            {isDark ? (
+              <Sun className="w-4 h-4 text-[#D7ED9A]" />
+            ) : (
+              <Moon className="w-4 h-4" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileOpen((prev) => !prev)}
+            aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={mobileOpen}
+            className="p-2 rounded-xl text-[#20231E] dark:text-[#F2F0E8] hover:bg-[#20231E]/5 dark:hover:bg-[#F2F0E8]/10 transition-colors"
+          >
+            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
       </div>
 
       {mobileOpen && (
-        <div className="md:hidden border-t border-[#20231E]/[0.08] bg-[#F7F6F0]/95 backdrop-blur-md px-5 py-4 space-y-3">
-          <div className="flex flex-col space-y-2.5 text-sm font-medium text-[#4E5349]">
+        <div className="md:hidden border-t border-[#20231E]/[0.08] dark:border-[#F2F0E8]/[0.08] bg-[#F7F6F0]/95 dark:bg-[#121411]/95 backdrop-blur-md px-5 py-4 space-y-3">
+          <div className="flex flex-col space-y-2.5 text-sm font-medium text-[#4E5349] dark:text-[#A8AEA2]">
             {navItems.map((item) => (
               <a
                 key={item.href}
@@ -111,7 +152,7 @@ export function Navbar({ onNavigatePlayground, onNavigateDownload }: NavbarProps
                     onNavigatePlayground();
                   }
                 }}
-                className="py-1 hover:text-[#20231E] transition-colors"
+                className="py-1 hover:text-[#20231E] dark:hover:text-[#F2F0E8] transition-colors"
               >
                 {item.label}
               </a>
@@ -123,7 +164,7 @@ export function Navbar({ onNavigatePlayground, onNavigateDownload }: NavbarProps
               setMobileOpen(false);
               onNavigateDownload();
             }}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-transparent hover:bg-[#D7ED9A]/45 text-[#20231E] text-xs font-semibold border border-[#20231E]"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-transparent hover:bg-[#D7ED9A]/45 dark:hover:bg-[#D7ED9A]/15 text-[#20231E] dark:text-[#F2F0E8] text-xs font-semibold border border-[#20231E] dark:border-[#F2F0E8]/35"
           >
             <WindowsGlyph className="w-3.5 h-3.5" />
             <span>Download for Windows</span>

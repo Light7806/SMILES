@@ -432,16 +432,16 @@ export function Hero({ onTrySmiles, onDownloadWindows }: HeroProps) {
         {/* Left Hero Editorial Column */}
         <div className="lg:col-span-6 space-y-8">
           <div className="space-y-5">
-            <h1 className="text-5xl sm:text-6xl lg:text-[68px] font-semibold tracking-[-0.03em] leading-[0.95] text-[#20231E]">
+            <h1 className="text-5xl sm:text-6xl lg:text-[68px] font-semibold tracking-[-0.03em] leading-[0.95] text-[#20231E] dark:text-[#F2F0E8]">
               Speak{' '}
-              <em className="smiles-hero-em smiles-marker-swipe px-1">
+              <em className="smiles-hero-em smiles-marker-swipe px-1 dark:text-[#121411]">
                 science.
               </em>
               <br />
               Not syntax.
             </h1>
 
-            <p className="text-lg sm:text-xl text-[#4E5349] leading-relaxed max-w-xl font-normal">
+            <p className="text-lg sm:text-xl text-[#4E5349] dark:text-[#A8AEA2] leading-relaxed max-w-xl font-normal">
               Turn your voice into perfectly formatted scientific notation. Write
               formulas, equations and scientific notes as naturally as you speak.
             </p>
@@ -452,7 +452,7 @@ export function Hero({ onTrySmiles, onDownloadWindows }: HeroProps) {
               <button
                 type="button"
                 onClick={onTrySmiles}
-                className="smiles-btn-lift inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-[#20231E] hover:bg-[#32362F] text-white text-sm font-medium tracking-tight"
+                className="smiles-btn-lift inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-[#20231E] hover:bg-[#32362F] text-white dark:bg-[#D7ED9A] dark:hover:bg-[#e3f4b3] dark:text-[#121411] text-sm font-medium tracking-tight"
               >
                 <span>Try SMILES</span>
                 <ArrowRight className="w-4 h-4" />
@@ -461,7 +461,7 @@ export function Hero({ onTrySmiles, onDownloadWindows }: HeroProps) {
               <button
                 type="button"
                 onClick={onDownloadWindows}
-                className="smiles-btn-lift inline-flex items-center gap-2.5 px-5 py-3.5 rounded-full bg-transparent hover:bg-[#D7ED9A]/45 text-[#20231E] text-sm font-medium tracking-tight border border-[#20231E]"
+                className="smiles-btn-lift inline-flex items-center gap-2.5 px-5 py-3.5 rounded-full bg-transparent hover:bg-[#D7ED9A]/45 dark:hover:bg-[#D7ED9A]/15 text-[#20231E] dark:text-[#F2F0E8] text-sm font-medium tracking-tight border border-[#20231E] dark:border-[#F2F0E8]/35"
               >
                 <WindowsGlyph className="w-4 h-4" />
                 <span>Download for Windows</span>
@@ -474,7 +474,7 @@ export function Hero({ onTrySmiles, onDownloadWindows }: HeroProps) {
         <div className="lg:col-span-6 relative">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -inset-6 rounded-[40px] bg-[radial-gradient(circle_at_55%_45%,rgba(215,237,154,0.42),transparent_68%)]"
+            className="pointer-events-none absolute -inset-6 rounded-[40px] bg-[radial-gradient(circle_at_55%_45%,rgba(215,237,154,0.42),transparent_68%)] dark:bg-[radial-gradient(circle_at_55%_45%,rgba(215,237,154,0.16),transparent_68%)]"
           />
 
           <div
@@ -489,15 +489,15 @@ export function Hero({ onTrySmiles, onDownloadWindows }: HeroProps) {
                   ? 'transform 350ms cubic-bezier(0.22, 1, 0.36, 1)'
                   : 'transform 80ms linear',
             }}
-            className="relative bg-white rounded-2xl border border-[#20231E] shadow-[0_24px_48px_-28px_rgba(32,35,30,0.28),0_2px_8px_-2px_rgba(32,35,30,0.08)] p-5 sm:p-7"
+            className="relative bg-white dark:bg-[#1A1D18] rounded-2xl border border-[#20231E] dark:border-[#F2F0E8]/20 shadow-[0_24px_48px_-28px_rgba(32,35,30,0.28),0_2px_8px_-2px_rgba(32,35,30,0.08)] dark:shadow-[0_24px_56px_-24px_rgba(0,0,0,0.7)] p-5 sm:p-7"
           >
             {/* Card Header */}
-            <div className="flex items-start justify-between gap-4 pb-3.5 border-b border-[#20231E]/15">
+            <div className="flex items-start justify-between gap-4 pb-3.5 border-b border-[#20231E]/15 dark:border-[#F2F0E8]/12">
               <div className="space-y-1.5">
-                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-[#F7F6F0] border border-[#20231E] text-[#20231E]">
+                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-[#F7F6F0] dark:bg-[#121411] border border-[#20231E] dark:border-[#F2F0E8]/25 text-[#20231E] dark:text-[#F2F0E8]">
                   <span
                     className={`w-1.5 h-1.5 rounded-full ${
-                      stage === 4 ? 'bg-[#6F9E18]' : 'bg-[#20231E]'
+                      stage === 4 ? 'bg-[#6F9E18] dark:bg-[#D7ED9A]' : 'bg-[#20231E] dark:bg-[#F2F0E8]'
                     }`}
                   />
                   <span className="font-mono text-[10.5px] font-medium uppercase tracking-[0.12em]">
@@ -506,7 +506,7 @@ export function Hero({ onTrySmiles, onDownloadWindows }: HeroProps) {
                 </div>
                 <div
                   key={`mode-${activeExample.id}`}
-                  className="smiles-step-enter font-serif italic text-[28px] leading-tight text-[#20231E] pl-0.5"
+                  className="smiles-step-enter font-serif italic text-[28px] leading-tight text-[#20231E] dark:text-[#F2F0E8] pl-0.5"
                 >
                   {activeExample.label}
                 </div>
@@ -521,8 +521,8 @@ export function Hero({ onTrySmiles, onDownloadWindows }: HeroProps) {
                     onClick={() => setActiveIndex(idx)}
                     className={`h-1.5 rounded-full transition-all duration-300 ${
                       idx === activeIndex
-                        ? 'w-5 bg-[#20231E]'
-                        : 'w-1.5 bg-[#20231E]/20 hover:bg-[#20231E]/40'
+                        ? 'w-5 bg-[#20231E] dark:bg-[#D7ED9A]'
+                        : 'w-1.5 bg-[#20231E]/20 hover:bg-[#20231E]/40 dark:bg-[#F2F0E8]/20 dark:hover:bg-[#F2F0E8]/40'
                     }`}
                   />
                 ))}
@@ -532,30 +532,30 @@ export function Hero({ onTrySmiles, onDownloadWindows }: HeroProps) {
             {/* Spoken transcript, processing stages and output */}
             <div className="relative pt-4 space-y-5">
               {/* Spoken Transcript Card */}
-              <div className="relative z-10 rounded-xl bg-[#F7F6F0] p-4 border border-[#20231E]/25 space-y-2.5 min-h-[138px] sm:min-h-[144px]">
+              <div className="relative z-10 rounded-xl bg-[#F7F6F0] dark:bg-[#131612] p-4 border border-[#20231E]/25 dark:border-[#F2F0E8]/15 space-y-2.5 min-h-[138px] sm:min-h-[144px]">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#4E5349]">
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#4E5349] dark:text-[#A8AEA2]">
                     <Mic
                       className={`w-3.5 h-3.5 ${
-                        stage === 1 ? 'text-[#20231E]' : 'text-[#4E5349]'
+                        stage === 1 ? 'text-[#20231E] dark:text-[#D7ED9A]' : 'text-[#4E5349] dark:text-[#A8AEA2]'
                       }`}
                     />
                     <span>SPOKEN</span>
                   </span>
-                  <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#4E5349]">
+                  <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#4E5349] dark:text-[#A8AEA2]">
                     en-IN
                   </span>
                 </div>
 
-                <p className="text-[16px] sm:text-[17px] text-[#20231E] leading-relaxed">
+                <p className="text-[16px] sm:text-[17px] text-[#20231E] dark:text-[#F2F0E8] leading-relaxed">
                   &ldquo;
                   {renderedSpokenGroups.map((group) => {
                     if (group.isTrigger) {
                       return (
                         <span
                           key={group.key}
-                          className={`inline-block rounded px-1.5 py-0.5 font-medium underline decoration-[#20231E] decoration-1 underline-offset-[3px] transition-colors duration-200 ${
-                            stage >= 2 ? 'bg-[#D7ED9A]' : 'bg-[#D7ED9A]/55'
+                          className={`inline-block rounded px-1.5 py-0.5 font-medium text-[#20231E] underline decoration-[#20231E] decoration-1 underline-offset-[3px] transition-colors duration-200 ${
+                            stage >= 2 ? 'bg-[#D7ED9A]' : 'bg-[#D7ED9A]/55 dark:bg-[#D7ED9A]/75'
                           }`}
                         >
                           {group.text}
@@ -568,8 +568,8 @@ export function Hero({ onTrySmiles, onDownloadWindows }: HeroProps) {
                           key={group.key}
                           className={`inline-block rounded px-1 font-medium transition-colors duration-200 ${
                             stage >= 3
-                              ? 'bg-[#20231E]/[0.08] text-[#20231E]'
-                              : 'text-[#20231E]'
+                              ? 'bg-[#20231E]/[0.08] text-[#20231E] dark:bg-[#F2F0E8]/12 dark:text-[#F2F0E8]'
+                              : 'text-[#20231E] dark:text-[#F2F0E8]'
                           }`}
                         >
                           {group.text}
@@ -579,7 +579,7 @@ export function Hero({ onTrySmiles, onDownloadWindows }: HeroProps) {
                     return <React.Fragment key={group.key}>{group.text}</React.Fragment>;
                   })}
                   {stage === 1 ? (
-                    <span className="inline-block w-[2px] h-4 bg-[#20231E] align-middle ml-1 animate-pulse" />
+                    <span className="inline-block w-[2px] h-4 bg-[#20231E] dark:bg-[#D7ED9A] align-middle ml-1 animate-pulse" />
                   ) : (
                     '”'
                   )}
@@ -602,16 +602,14 @@ export function Hero({ onTrySmiles, onDownloadWindows }: HeroProps) {
                   {/* Subtle dotted architectural guide tracks */}
                   <path
                     d={arrowGeom.inD}
-                    stroke="#20231E"
-                    strokeOpacity="0.12"
+                    className="stroke-[#20231E]/15 dark:stroke-[#F2F0E8]/20"
                     strokeWidth="1.25"
                     strokeDasharray="3 4"
                     strokeLinecap="round"
                   />
                   <path
                     d={arrowGeom.outD}
-                    stroke="#20231E"
-                    strokeOpacity="0.12"
+                    className="stroke-[#20231E]/15 dark:stroke-[#F2F0E8]/20"
                     strokeWidth="1.25"
                     strokeDasharray="3 4"
                     strokeLinecap="round"
@@ -622,12 +620,11 @@ export function Hero({ onTrySmiles, onDownloadWindows }: HeroProps) {
                     cx={arrowGeom.inStartX}
                     cy={6}
                     r="2.5"
-                    fill="#F7F6F0"
-                    stroke="#6F746A"
+                    className="fill-[#F7F6F0] stroke-[#6F746A] dark:fill-[#1A1D18] dark:stroke-[#9DA396]"
                     strokeWidth="1.5"
                   />
                   <g
-                    stroke="#6F746A"
+                    className="stroke-[#6F746A] dark:stroke-[#9DA396]"
                     strokeWidth="1.75"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -649,12 +646,11 @@ export function Hero({ onTrySmiles, onDownloadWindows }: HeroProps) {
                     cx={arrowGeom.outStartX}
                     cy={arrowGeom.cy}
                     r="2.5"
-                    fill="#D7ED9A"
-                    stroke="#5E8814"
+                    className="fill-[#D7ED9A] stroke-[#5E8814] dark:stroke-[#A8D64D]"
                     strokeWidth="1.5"
                   />
                   <g
-                    stroke="#5E8814"
+                    className="stroke-[#5E8814] dark:stroke-[#A8D64D]"
                     strokeWidth="1.85"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -677,9 +673,9 @@ export function Hero({ onTrySmiles, onDownloadWindows }: HeroProps) {
                   tabIndex={0}
                   aria-label="Scientific dictation demo"
                   aria-describedby="hero-wave-status"
-                  className="group relative z-10 inline-flex h-11 sm:h-12 items-center justify-center gap-1 rounded-full border border-[#20231E]/30 bg-[#D7ED9A] px-4 sm:px-5 shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-[#6F9E18] focus-visible:ring-offset-4"
+                  className="group relative z-10 inline-flex h-11 sm:h-12 items-center justify-center gap-1 rounded-full border border-[#20231E]/30 bg-[#D7ED9A] px-4 sm:px-5 shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-[#6F9E18] focus-visible:ring-offset-4 dark:focus-visible:ring-offset-[#1A1D18]"
                 >
-                  <span id="hero-wave-status" role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 mb-3 -translate-x-1/2 whitespace-nowrap rounded-lg bg-[#20231E] px-3 py-2 text-xs font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus:opacity-100">
+                  <span id="hero-wave-status" role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 mb-3 -translate-x-1/2 whitespace-nowrap rounded-lg bg-[#20231E] dark:bg-[#F2F0E8] px-3 py-2 text-xs font-medium text-white dark:text-[#121411] opacity-0 transition-opacity group-hover:opacity-100 group-focus:opacity-100">
                     Demo: {stage === 1 ? 'Capturing speech' : stage === 2 ? 'Interpreting words' : stage === 3 ? 'Resolving chemistry' : 'Formatting notation'}
                   </span>
                   {[10, 18, 26, 14, 30, 22, 12, 24, 16].map((height, index) => (
@@ -694,9 +690,9 @@ export function Hero({ onTrySmiles, onDownloadWindows }: HeroProps) {
               </div>
 
               {/* Output Box with Stable Layout + Typewriter & Pop-in Subscripts */}
-              <div className="relative z-10 rounded-xl bg-white p-4 sm:p-5 border border-[#20231E] space-y-2.5 min-h-[120px] flex flex-col justify-between">
+              <div className="relative z-10 rounded-xl bg-white dark:bg-[#131612] p-4 sm:p-5 border border-[#20231E] dark:border-[#F2F0E8]/20 space-y-2.5 min-h-[120px] flex flex-col justify-between">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#4E5349]">
+                  <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#4E5349] dark:text-[#A8AEA2]">
                     OUTPUT
                   </span>
                 </div>
@@ -744,7 +740,7 @@ export function Hero({ onTrySmiles, onDownloadWindows }: HeroProps) {
                   {/* Visible Typewriter / Pending Layer */}
                   <div className="absolute inset-0 flex items-center">
                     {stage < 4 ? (
-                      <span className="font-sans text-sm text-[#4E5349]/75">
+                      <span className="font-sans text-sm text-[#4E5349]/75 dark:text-[#A8AEA2]/80">
                         {stage === 1
                           ? 'Listening to speech…'
                           : stage === 2
@@ -752,7 +748,7 @@ export function Hero({ onTrySmiles, onDownloadWindows }: HeroProps) {
                             : 'Preparing notation…'}
                       </span>
                     ) : (
-                      <div className="text-[#20231E]">
+                      <div className="text-[#20231E] dark:text-[#F2F0E8]">
                         {pieceSlices.map(({ piece, start }, pIdx) => {
                           const visibleLen = Math.max(
                             0,
@@ -786,7 +782,7 @@ export function Hero({ onTrySmiles, onDownloadWindows }: HeroProps) {
                           );
                         })}
                         {typedCharCount < totalOutputChars && (
-                          <span className="inline-block w-[2px] h-6 bg-[#20231E] align-middle ml-1 animate-pulse" />
+                          <span className="inline-block w-[2px] h-6 bg-[#20231E] dark:bg-[#D7ED9A] align-middle ml-1 animate-pulse" />
                         )}
                       </div>
                     )}

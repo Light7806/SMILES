@@ -14,9 +14,18 @@ body {
     sans-serif;
 }
 
+.dark body {
+  background-color: #121411;
+  color: #f2f0e8;
+}
+
 .smiles-dot-grid {
   background-image: radial-gradient(rgba(32, 35, 30, 0.06) 1px, transparent 1px);
   background-size: 22px 22px;
+}
+
+.dark .smiles-dot-grid {
+  background-image: radial-gradient(rgba(242, 240, 232, 0.08) 1px, transparent 1px);
 }
 
 .smiles-hero-em {
@@ -60,6 +69,10 @@ body {
 .smiles-btn-lift:hover:not(:disabled) {
   transform: translateY(-2px);
   box-shadow: 0 10px 24px -14px rgba(32, 35, 30, 0.32);
+}
+
+.dark .smiles-btn-lift:hover:not(:disabled) {
+  box-shadow: 0 10px 24px -14px rgba(0, 0, 0, 0.65);
 }
 
 .smiles-btn-lift:active:not(:disabled) {
@@ -164,8 +177,10 @@ body {
 }
 
 @media print {
-  body {
-    background-color: #ffffff;
+  body,
+  .dark body {
+    background-color: #ffffff !important;
+    color: #20231e !important;
   }
 }
 

@@ -74,7 +74,7 @@ const SUBJECTS: SubjectConfig[] = [
     dotClass: 'bg-[#7DA627]',
     headerDotClass: 'bg-[#D7ED9A] border-[#20231E]/30',
     badgeClass: 'bg-[#D7ED9A] border-[#20231E]/25 text-[#20231E]',
-    highlightClass: 'bg-[#D7ED9A]/55',
+    highlightClass: 'bg-[#D7ED9A]/55 dark:bg-[#D7ED9A] dark:text-[#121411]',
   },
   {
     id: 'physics',
@@ -84,7 +84,7 @@ const SUBJECTS: SubjectConfig[] = [
     dotClass: 'bg-[#4A90D9]',
     headerDotClass: 'bg-[#C2DFFA] border-[#20231E]/30',
     badgeClass: 'bg-[#C2DFFA] border-[#20231E]/20 text-[#20231E]',
-    highlightClass: 'bg-[#C2DFFA]/65',
+    highlightClass: 'bg-[#C2DFFA]/65 dark:bg-[#C2DFFA] dark:text-[#121411]',
     comingSoon: {
       headline: 'Physics dictation is coming soon.',
       description:
@@ -127,7 +127,7 @@ const SUBJECTS: SubjectConfig[] = [
     dotClass: 'bg-[#8563D4]',
     headerDotClass: 'bg-[#DECFFB] border-[#20231E]/30',
     badgeClass: 'bg-[#DECFFB] border-[#20231E]/20 text-[#20231E]',
-    highlightClass: 'bg-[#DECFFB]/65',
+    highlightClass: 'bg-[#DECFFB]/65 dark:bg-[#DECFFB] dark:text-[#121411]',
     comingSoon: {
       headline: 'Mathematics dictation is coming soon.',
       description:
@@ -180,7 +180,7 @@ const SUBJECTS: SubjectConfig[] = [
     dotClass: 'bg-[#D46D53]',
     headerDotClass: 'bg-[#F7CFC2] border-[#20231E]/30',
     badgeClass: 'bg-[#F7CFC2] border-[#20231E]/20 text-[#20231E]',
-    highlightClass: 'bg-[#F7CFC2]/65',
+    highlightClass: 'bg-[#F7CFC2]/65 dark:bg-[#F7CFC2] dark:text-[#121411]',
     comingSoon: {
       headline: 'Biology dictation is coming soon.',
       description:
@@ -897,21 +897,21 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
   return (
     <section
       id="playground"
-      className="py-16 sm:py-24 px-5 sm:px-8 border-t border-[#20231E]/[0.08]"
+      className="py-16 sm:py-24 px-5 sm:px-8 border-t border-[#20231E]/[0.08] dark:border-[#F2F0E8]/[0.08]"
     >
       <div className="max-w-4xl mx-auto space-y-8">
         <Reveal className="space-y-8">
           {/* Top Playground Header + Subject Selector */}
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 print:hidden">
             <div className="space-y-2.5">
-              <h2 className="text-3xl sm:text-4xl font-semibold tracking-[-0.03em] text-[#20231E]">
+              <h2 className="text-3xl sm:text-4xl font-semibold tracking-[-0.03em] text-[#20231E] dark:text-[#F2F0E8]">
                 Try{' '}
                 <span className="inline-block bg-[#D7ED9A] text-[#20231E] px-2 py-0.5 leading-[1.06]">
                   SMILES
                 </span>{' '}
                 for yourself.
               </h2>
-              <p className="text-base sm:text-lg text-[#4E5349]">
+              <p className="text-base sm:text-lg text-[#4E5349] dark:text-[#A8AEA2]">
                 Dictate in English. Say “as a formula” or “as an equation” when you want notation.
               </p>
             </div>
@@ -920,7 +920,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
             <div
               role="tablist"
               aria-label="Scientific discipline"
-              className="inline-flex flex-wrap sm:flex-nowrap items-center gap-0.5 p-1 rounded-2xl sm:rounded-full bg-[#EFEDE6] border border-[#E3E0D6] self-start lg:self-auto shrink-0"
+              className="inline-flex flex-wrap sm:flex-nowrap items-center gap-0.5 p-1 rounded-2xl sm:rounded-full bg-[#EFEDE6] border border-[#E3E0D6] dark:bg-[#1A1D18] dark:border-[#F2F0E8]/12 self-start lg:self-auto shrink-0"
             >
               {SUBJECTS.map((subject, idx) => {
                 const isSelected = subject.id === activeSubject;
@@ -946,10 +946,10 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                         | undefined;
                       sibling?.focus();
                     }}
-                    className={`group inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border border-transparent cursor-pointer transition-all duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#20231E] focus-visible:outline-offset-2 ${
+                    className={`group inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border border-transparent cursor-pointer transition-all duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#20231E] dark:focus-visible:outline-[#D7ED9A] focus-visible:outline-offset-2 ${
                       isSelected
-                        ? 'bg-white text-[#20231E] shadow-[0_1px_3px_rgba(0,0,0,0.12)]'
-                        : 'bg-transparent text-[#6B6B66] hover:text-[#20231E]'
+                        ? 'bg-white text-[#20231E] shadow-[0_1px_3px_rgba(0,0,0,0.12)] dark:bg-[#262A23] dark:text-[#F2F0E8]'
+                        : 'bg-transparent text-[#6B6B66] hover:text-[#20231E] dark:text-[#A8AEA2] dark:hover:text-[#F2F0E8]'
                     }`}
                   >
                     <span
@@ -972,15 +972,15 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
           </div>
 
           {/* Main Editable Notebook Document Surface */}
-          <div className="bg-white rounded-[28px] border border-[#20231E]/15 shadow-[0_18px_48px_-28px_rgba(32,35,30,0.18)] overflow-hidden print:border-0 print:shadow-none print:rounded-none">
+          <div className="bg-white dark:bg-[#1A1D18] rounded-[28px] border border-[#20231E]/15 dark:border-[#F2F0E8]/12 shadow-[0_18px_48px_-28px_rgba(32,35,30,0.18)] dark:shadow-[0_18px_48px_-28px_rgba(0,0,0,0.65)] overflow-hidden print:border-0 print:shadow-none print:rounded-none print:bg-white">
             {/* Notebook Header: Document Actions at Top-Left + Label & Engine Status */}
-            <div className="px-5 sm:px-7 py-3 border-b border-[#20231E]/[0.07] flex flex-wrap items-center justify-between gap-2.5 print:hidden">
+            <div className="px-5 sm:px-7 py-3 border-b border-[#20231E]/[0.07] dark:border-[#F2F0E8]/[0.08] flex flex-wrap items-center justify-between gap-2.5 print:hidden">
               <div
                 role="toolbar"
                 aria-label="Document actions"
                 className="flex items-center gap-1.5 flex-wrap"
               >
-                <div className="inline-flex items-center gap-0.5 p-1 rounded-full bg-[#F7F6F0] border border-[#20231E]/10">
+                <div className="inline-flex items-center gap-0.5 p-1 rounded-full bg-[#F7F6F0] border border-[#20231E]/10 dark:bg-[#131612] dark:border-[#F2F0E8]/12">
                   <button
                     type="button"
                     onClick={() => void handleCopy('text')}
@@ -990,7 +990,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                     className={`group/tool relative inline-flex items-center justify-center w-7 h-7 rounded-full transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
                       copiedMode === 'text' && isChemistryActive
                         ? 'bg-[#D7ED9A] text-[#20231E]'
-                        : 'text-[#4E5349] hover:text-[#20231E] hover:bg-white'
+                        : 'text-[#4E5349] hover:text-[#20231E] hover:bg-white dark:text-[#A8AEA2] dark:hover:text-[#F2F0E8] dark:hover:bg-[#262A23]'
                     }`}
                   >
                     {copiedMode === 'text' && isChemistryActive ? (
@@ -1000,7 +1000,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                     )}
                     <span
                       role="tooltip"
-                      className="pointer-events-none absolute top-full left-0 mt-1.5 z-20 whitespace-nowrap rounded-md bg-[#20231E] px-2 py-1 font-sans text-[11px] font-medium text-white opacity-0 transition-opacity group-hover/tool:opacity-100 group-focus-visible/tool:opacity-100"
+                      className="pointer-events-none absolute top-full left-0 mt-1.5 z-20 whitespace-nowrap rounded-md bg-[#20231E] dark:bg-[#F2F0E8] px-2 py-1 font-sans text-[11px] font-medium text-white dark:text-[#121411] opacity-0 transition-opacity group-hover/tool:opacity-100 group-focus-visible/tool:opacity-100"
                     >
                       {copiedMode === 'text' ? 'Copied text' : 'Copy text'}
                     </span>
@@ -1012,12 +1012,12 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                     disabled={!isChemistryActive || !documentText}
                     title="Clear document"
                     aria-label="Clear document"
-                    className="group/tool relative inline-flex items-center justify-center w-7 h-7 rounded-full text-[#4E5349] hover:text-[#20231E] hover:bg-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="group/tool relative inline-flex items-center justify-center w-7 h-7 rounded-full text-[#4E5349] hover:text-[#20231E] hover:bg-white dark:text-[#A8AEA2] dark:hover:text-[#F2F0E8] dark:hover:bg-[#262A23] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span
                       role="tooltip"
-                      className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-1.5 z-20 whitespace-nowrap rounded-md bg-[#20231E] px-2 py-1 font-sans text-[11px] font-medium text-white opacity-0 transition-opacity group-hover/tool:opacity-100 group-focus-visible/tool:opacity-100"
+                      className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-1.5 z-20 whitespace-nowrap rounded-md bg-[#20231E] dark:bg-[#F2F0E8] px-2 py-1 font-sans text-[11px] font-medium text-white dark:text-[#121411] opacity-0 transition-opacity group-hover/tool:opacity-100 group-focus-visible/tool:opacity-100"
                     >
                       Clear document
                     </span>
@@ -1029,18 +1029,18 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                     disabled={!isChemistryActive || undoStack.length === 0}
                     title="Undo"
                     aria-label="Undo"
-                    className="group/tool relative inline-flex items-center justify-center w-7 h-7 rounded-full text-[#4E5349] hover:text-[#20231E] hover:bg-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="group/tool relative inline-flex items-center justify-center w-7 h-7 rounded-full text-[#4E5349] hover:text-[#20231E] hover:bg-white dark:text-[#A8AEA2] dark:hover:text-[#F2F0E8] dark:hover:bg-[#262A23] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span
                       role="tooltip"
-                      className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-1.5 z-20 whitespace-nowrap rounded-md bg-[#20231E] px-2 py-1 font-sans text-[11px] font-medium text-white opacity-0 transition-opacity group-hover/tool:opacity-100 group-focus-visible/tool:opacity-100"
+                      className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-1.5 z-20 whitespace-nowrap rounded-md bg-[#20231E] dark:bg-[#F2F0E8] px-2 py-1 font-sans text-[11px] font-medium text-white dark:text-[#121411] opacity-0 transition-opacity group-hover/tool:opacity-100 group-focus-visible/tool:opacity-100"
                     >
                       Undo
                     </span>
                   </button>
 
-                  <span className="h-3.5 w-px bg-[#20231E]/15 mx-0.5" aria-hidden="true" />
+                  <span className="h-3.5 w-px bg-[#20231E]/15 dark:bg-[#F2F0E8]/15 mx-0.5" aria-hidden="true" />
 
                   <button
                     type="button"
@@ -1051,7 +1051,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                     className={`group/tool relative inline-flex items-center gap-1 h-7 px-2 rounded-full transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
                       copiedMode === 'latex' && isChemistryActive
                         ? 'bg-[#D7ED9A] text-[#20231E]'
-                        : 'text-[#4E5349] hover:text-[#20231E] hover:bg-white'
+                        : 'text-[#4E5349] hover:text-[#20231E] hover:bg-white dark:text-[#A8AEA2] dark:hover:text-[#F2F0E8] dark:hover:bg-[#262A23]'
                     }`}
                   >
                     {copiedMode === 'latex' && isChemistryActive ? (
@@ -1064,7 +1064,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                     </span>
                     <span
                       role="tooltip"
-                      className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-1.5 z-20 whitespace-nowrap rounded-md bg-[#20231E] px-2 py-1 font-sans text-[11px] font-medium text-white opacity-0 transition-opacity group-hover/tool:opacity-100 group-focus-visible/tool:opacity-100"
+                      className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-1.5 z-20 whitespace-nowrap rounded-md bg-[#20231E] dark:bg-[#F2F0E8] px-2 py-1 font-sans text-[11px] font-medium text-white dark:text-[#121411] opacity-0 transition-opacity group-hover/tool:opacity-100 group-focus-visible/tool:opacity-100"
                     >
                       {copiedMode === 'latex' ? 'Copied LaTeX' : 'Copy LaTeX'}
                     </span>
@@ -1076,7 +1076,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                     disabled={!isChemistryActive || !documentText.trim()}
                     title="Export PDF"
                     aria-label="Export PDF"
-                    className="group/tool relative inline-flex items-center gap-1 h-7 px-2 rounded-full text-[#4E5349] hover:text-[#20231E] hover:bg-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="group/tool relative inline-flex items-center gap-1 h-7 px-2 rounded-full text-[#4E5349] hover:text-[#20231E] hover:bg-white dark:text-[#A8AEA2] dark:hover:text-[#F2F0E8] dark:hover:bg-[#262A23] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <FileDown className="w-3 h-3" />
                     <span className="font-mono text-[10px] font-semibold tracking-tight leading-none">
@@ -1084,7 +1084,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                     </span>
                     <span
                       role="tooltip"
-                      className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-1.5 z-20 whitespace-nowrap rounded-md bg-[#20231E] px-2 py-1 font-sans text-[11px] font-medium text-white opacity-0 transition-opacity group-hover/tool:opacity-100 group-focus-visible/tool:opacity-100"
+                      className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-1.5 z-20 whitespace-nowrap rounded-md bg-[#20231E] dark:bg-[#F2F0E8] px-2 py-1 font-sans text-[11px] font-medium text-white dark:text-[#121411] opacity-0 transition-opacity group-hover/tool:opacity-100 group-focus-visible/tool:opacity-100"
                     >
                       Export PDF
                     </span>
@@ -1111,9 +1111,9 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                   </button>
                 )}
 
-                <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-[#4E5349]">
+                <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-[#4E5349] dark:text-[#A8AEA2]">
                   <span className={`w-2 h-2 rounded-full border ${currentSubject.headerDotClass}`} />
-                  <span className="font-semibold text-[#20231E]">{currentSubject.notesLabel}</span>
+                  <span className="font-semibold text-[#20231E] dark:text-[#F2F0E8]">{currentSubject.notesLabel}</span>
                   <span aria-hidden="true">•</span>
                   {isChemistryActive ? (
                     <span>
@@ -1168,7 +1168,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                     placeholder="Your words will appear here. Try saying something scientific..."
                     aria-label="Scientific dictation document"
                     rows={9}
-                    className="w-full min-h-[240px] sm:min-h-[280px] resize-y bg-transparent text-[#20231E] placeholder:text-[#4E5349]/50 text-lg sm:text-[19px] leading-[1.7] tracking-[-0.01em] focus:outline-none print:hidden"
+                    className="w-full min-h-[240px] sm:min-h-[280px] resize-y bg-transparent text-[#20231E] placeholder:text-[#4E5349]/50 dark:text-[#F2F0E8] dark:placeholder:text-[#A8AEA2]/50 text-lg sm:text-[19px] leading-[1.7] tracking-[-0.01em] focus:outline-none print:hidden"
                   />
 
                   {/* Print-only formatted notebook sheet */}
@@ -1194,10 +1194,10 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                     </div>
 
                     <div className="space-y-2">
-                      <h3 className="text-2xl sm:text-[28px] font-semibold tracking-[-0.025em] leading-[1.18] text-[#20231E]">
+                      <h3 className="text-2xl sm:text-[28px] font-semibold tracking-[-0.025em] leading-[1.18] text-[#20231E] dark:text-[#F2F0E8]">
                         {currentSubject.comingSoon?.headline}
                       </h3>
-                      <p className="text-base sm:text-[17px] leading-[1.6] text-[#4E5349]">
+                      <p className="text-base sm:text-[17px] leading-[1.6] text-[#4E5349] dark:text-[#A8AEA2]">
                         {currentSubject.comingSoon?.description}
                       </p>
                     </div>
@@ -1214,8 +1214,8 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#20231E]/[0.07]">
-                    <p className="text-xs sm:text-sm text-[#4E5349]">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#20231E]/[0.07] dark:border-[#F2F0E8]/[0.08]">
+                    <p className="text-xs sm:text-sm text-[#4E5349] dark:text-[#A8AEA2]">
                       Chemistry is live right now — try speaking or typing formulas today.
                     </p>
                     <button
@@ -1238,8 +1238,8 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                 aria-live="polite"
                 className={`mx-6 sm:mx-8 mb-5 px-4 py-3 rounded-2xl border flex items-start justify-between gap-3 text-sm print:hidden ${
                   dictationStatus === 'error'
-                    ? 'bg-[#FDF4F3] border-[#B9382C]/25 text-[#7A271A]'
-                    : 'bg-[#F7F6F0] border-[#20231E]/15 text-[#20231E]'
+                    ? 'bg-[#FDF4F3] border-[#B9382C]/25 text-[#7A271A] dark:bg-[#2A1817] dark:border-[#F07167]/30 dark:text-[#F9C6C2]'
+                    : 'bg-[#F7F6F0] border-[#20231E]/15 text-[#20231E] dark:bg-[#131612] dark:border-[#F2F0E8]/15 dark:text-[#F2F0E8]'
                 }`}
               >
                 <div className="flex items-start gap-2.5">
@@ -1256,7 +1256,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                     }
                   }}
                   aria-label="Dismiss notice"
-                  className="p-1 rounded-lg hover:bg-black/5 shrink-0"
+                  className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -1264,7 +1264,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
             )}
 
             {isChemistryActive && statusMessage && dictationStatus === 'completed' && (
-              <div className="px-6 sm:px-8 pb-4 text-xs text-[#4E5349] print:hidden">
+              <div className="px-6 sm:px-8 pb-4 text-xs text-[#4E5349] dark:text-[#A8AEA2] print:hidden">
                 {statusMessage}
               </div>
             )}
@@ -1283,10 +1283,10 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                   dragPos
                     ? 'fixed z-[46]'
                     : 'absolute bottom-full mb-3 left-1/2 -translate-x-1/2 z-[46]'
-                } w-[280px] rounded-2xl bg-white border border-[#20231E]/20 shadow-[0_18px_40px_-18px_rgba(32,35,30,0.28)] p-4 text-left space-y-3`}
+                } w-[280px] rounded-2xl bg-white dark:bg-[#1E221B] border border-[#20231E]/20 dark:border-[#F2F0E8]/18 shadow-[0_18px_40px_-18px_rgba(32,35,30,0.28)] dark:shadow-[0_18px_40px_-18px_rgba(0,0,0,0.75)] p-4 text-left space-y-3`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#4E5349]">
+                  <div className="flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#4E5349] dark:text-[#A8AEA2]">
                     <span className="w-2 h-2 rounded-full bg-[#D7ED9A] border border-[#20231E]/30" />
                     <span>Dictation Details</span>
                   </div>
@@ -1301,7 +1301,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                             sessions: 0,
                           })
                         }
-                        className="px-2 py-0.5 rounded-full text-[11px] font-medium text-[#4E5349] hover:text-[#20231E] hover:bg-[#F7F6F0] transition-colors"
+                        className="px-2 py-0.5 rounded-full text-[11px] font-medium text-[#4E5349] hover:text-[#20231E] hover:bg-[#F7F6F0] dark:text-[#A8AEA2] dark:hover:text-[#F2F0E8] dark:hover:bg-[#2A2F26] transition-colors"
                       >
                         Reset
                       </button>
@@ -1310,7 +1310,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                       type="button"
                       onClick={() => setShowStatsPopover(false)}
                       aria-label="Close dictation details"
-                      className="p-1 rounded-full text-[#4E5349] hover:text-[#20231E] hover:bg-[#F7F6F0] transition-colors"
+                      className="p-1 rounded-full text-[#4E5349] hover:text-[#20231E] hover:bg-[#F7F6F0] dark:text-[#A8AEA2] dark:hover:text-[#F2F0E8] dark:hover:bg-[#2A2F26] transition-colors"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -1318,13 +1318,13 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
-                  <div className="rounded-xl bg-[#F7F6F0] border border-[#20231E]/10 px-3 py-2.5">
-                    <div className="text-[11px] text-[#4E5349]">Words dictated</div>
-                    <div className="text-xl font-semibold tracking-tight text-[#20231E] tabular-nums">
+                  <div className="rounded-xl bg-[#F7F6F0] dark:bg-[#131612] border border-[#20231E]/10 dark:border-[#F2F0E8]/12 px-3 py-2.5">
+                    <div className="text-[11px] text-[#4E5349] dark:text-[#A8AEA2]">Words dictated</div>
+                    <div className="text-xl font-semibold tracking-tight text-[#20231E] dark:text-[#F2F0E8] tabular-nums">
                       {savings.wordsDictated}
                     </div>
                   </div>
-                  <div className="rounded-xl bg-[#D7ED9A]/55 border border-[#20231E]/15 px-3 py-2.5">
+                  <div className="rounded-xl bg-[#D7ED9A]/55 dark:bg-[#D7ED9A] border border-[#20231E]/15 px-3 py-2.5">
                     <div className="text-[11px] text-[#20231E]/80">Time saved</div>
                     <div className="text-xl font-semibold tracking-tight text-[#20231E] tabular-nums">
                       {formatSecondsCompact(savings.timeSavedSeconds)}
@@ -1332,28 +1332,28 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                   </div>
                 </div>
 
-                <div className="space-y-1.5 border-t border-[#20231E]/10 pt-2.5 text-xs text-[#4E5349]">
+                <div className="space-y-1.5 border-t border-[#20231E]/10 dark:border-[#F2F0E8]/12 pt-2.5 text-xs text-[#4E5349] dark:text-[#A8AEA2]">
                   <div className="flex items-center justify-between">
                     <span>Avg. speaking speed</span>
-                    <span className="font-mono text-[#20231E] tabular-nums">
+                    <span className="font-mono text-[#20231E] dark:text-[#F2F0E8] tabular-nums">
                       {savings.speakingWpm > 0 ? `${savings.speakingWpm} WPM` : '—'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span>Speaking time</span>
-                    <span className="font-mono text-[#20231E] tabular-nums">
+                    <span className="font-mono text-[#20231E] dark:text-[#F2F0E8] tabular-nums">
                       {formatSecondsCompact(savings.dictationSeconds)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span>Est. typing time</span>
-                    <span className="font-mono text-[#20231E] tabular-nums">
+                    <span className="font-mono text-[#20231E] dark:text-[#F2F0E8] tabular-nums">
                       {formatSecondsCompact(savings.estimatedTypingSeconds)}
                     </span>
                   </div>
                 </div>
 
-                <p className="text-[11px] leading-snug text-[#4E5349]">
+                <p className="text-[11px] leading-snug text-[#4E5349] dark:text-[#A8AEA2]">
                   {dictationStats.wordsDictated > 0
                     ? `Measured ${savings.speakingWpm} WPM speaking vs. ${savings.baselineTypingWpm} WPM average typing (${dictationStats.sessions} ${dictationStats.sessions === 1 ? 'dictation' : 'dictations'}).`
                     : 'Single tap to dictate — automatically measures your speaking WPM and time saved.'}
@@ -1402,7 +1402,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
               }
               className={`${
                 isChemistryActive && dragPos ? 'fixed z-[45]' : 'relative z-10'
-              } w-14 h-14 rounded-full bg-white border-[1.5px] border-[#20231E]/25 shadow-[0_4px_12px_rgba(32,35,30,0.16)] flex items-center justify-center touch-none select-none transition-shadow focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#20231E] focus-visible:outline-offset-2 ${
+              } w-14 h-14 rounded-full bg-white dark:bg-[#1E221B] border-[1.5px] border-[#20231E]/25 dark:border-[#F2F0E8]/25 shadow-[0_4px_12px_rgba(32,35,30,0.16)] dark:shadow-[0_6px_18px_rgba(0,0,0,0.55)] flex items-center justify-center touch-none select-none transition-shadow focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#20231E] dark:focus-visible:outline-[#D7ED9A] focus-visible:outline-offset-2 ${
                 !isChemistryActive
                   ? 'opacity-70 cursor-not-allowed'
                   : showProcessingPanel
@@ -1413,7 +1413,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
               }`}
             >
               {isChemistryActive && microphoneHint && (
-                <span role="status" aria-live="polite" className="pointer-events-none absolute bottom-full left-1/2 mb-3 -translate-x-1/2 whitespace-nowrap rounded-lg bg-black px-3 py-2 text-xs font-medium text-white shadow-lg">
+                <span role="status" aria-live="polite" className="pointer-events-none absolute bottom-full left-1/2 mb-3 -translate-x-1/2 whitespace-nowrap rounded-lg bg-black dark:bg-[#F2F0E8] px-3 py-2 text-xs font-medium text-white dark:text-[#121411] shadow-lg">
                   {microphoneHint}
                 </span>
               )}
@@ -1452,14 +1452,14 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
             </button>
           </div>
 
-          <p className="text-xs text-[#4E5349] text-center">
+          <p className="text-xs text-[#4E5349] dark:text-[#A8AEA2] text-center">
             {isChemistryActive ? (
               <>
                 Tap to dictate · Drag anywhere ·{' '}
                 <button
                   type="button"
                   onClick={() => setShowStatsPopover((prev) => !prev)}
-                  className="underline decoration-[#20231E]/30 hover:text-[#20231E] cursor-pointer"
+                  className="underline decoration-[#20231E]/30 hover:text-[#20231E] dark:decoration-[#F2F0E8]/30 dark:hover:text-[#F2F0E8] cursor-pointer"
                 >
                   Dictation details
                 </button>
@@ -1475,10 +1475,10 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
           {isChemistryActive ? (
             <>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="text-sm font-semibold tracking-tight text-[#20231E]">
+                <h3 className="text-sm font-semibold tracking-tight text-[#20231E] dark:text-[#F2F0E8]">
                   Not sure what to say? Try these.
                 </h3>
-                <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#4E5349]">
+                <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#4E5349] dark:text-[#A8AEA2]">
                   Try saying… or type directly above
                 </span>
               </div>
@@ -1489,14 +1489,14 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                     key={example.id}
                     type="button"
                     onClick={() => void runInterpretation(example.spoken, 'load-example')}
-                    className="smiles-btn-lift group text-left bg-white hover:bg-[#F7F6F0] rounded-2xl border border-[#20231E]/15 hover:border-[#20231E]/35 px-4 py-3.5 space-y-1.5"
+                    className="smiles-btn-lift group text-left bg-white hover:bg-[#F7F6F0] dark:bg-[#1A1D18] dark:hover:bg-[#222620] rounded-2xl border border-[#20231E]/15 hover:border-[#20231E]/35 dark:border-[#F2F0E8]/12 dark:hover:border-[#D7ED9A]/45 px-4 py-3.5 space-y-1.5"
                   >
-                    <p className="text-sm text-[#20231E] font-medium leading-snug">
+                    <p className="text-sm text-[#20231E] dark:text-[#F2F0E8] font-medium leading-snug">
                       &ldquo;{example.spoken}&rdquo;
                     </p>
-                    <p className="text-xs text-[#4E5349] flex items-center gap-1.5">
-                      <span className="text-[#20231E]/45">→</span>
-                      <span className="smiles-math-output text-sm text-[#20231E] bg-[#D7ED9A]/55 px-1.5 py-0.5 rounded">
+                    <p className="text-xs text-[#4E5349] dark:text-[#A8AEA2] flex items-center gap-1.5">
+                      <span className="text-[#20231E]/45 dark:text-[#A8AEA2]">→</span>
+                      <span className="smiles-math-output text-sm text-[#20231E] bg-[#D7ED9A]/55 dark:bg-[#D7ED9A] dark:text-[#121411] px-1.5 py-0.5 rounded">
                         {example.preview}
                       </span>
                     </p>
@@ -1507,10 +1507,10 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
           ) : (
             <>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="text-sm font-semibold tracking-tight text-[#20231E]">
+                <h3 className="text-sm font-semibold tracking-tight text-[#20231E] dark:text-[#F2F0E8]">
                   Planned voice examples for {currentSubject.label}.
                 </h3>
-                <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#4E5349]">
+                <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#4E5349] dark:text-[#A8AEA2]">
                   Sample prompts
                 </span>
               </div>
@@ -1519,13 +1519,13 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                 {currentSubject.comingSoon?.examples.map((example) => (
                   <div
                     key={example.id}
-                    className="text-left bg-white/85 rounded-2xl border border-[#20231E]/12 px-4 py-3.5 space-y-1.5"
+                    className="text-left bg-white/85 dark:bg-[#1A1D18]/90 rounded-2xl border border-[#20231E]/12 dark:border-[#F2F0E8]/12 px-4 py-3.5 space-y-1.5"
                   >
-                    <p className="text-sm text-[#20231E] font-medium leading-snug">
+                    <p className="text-sm text-[#20231E] dark:text-[#F2F0E8] font-medium leading-snug">
                       &ldquo;{example.spoken}&rdquo;
                     </p>
-                    <p className="text-xs text-[#4E5349] flex items-center gap-1.5">
-                      <span className="text-[#20231E]/45">→</span>
+                    <p className="text-xs text-[#4E5349] dark:text-[#A8AEA2] flex items-center gap-1.5">
+                      <span className="text-[#20231E]/45 dark:text-[#A8AEA2]">→</span>
                       <span
                         className={`smiles-math-output text-sm text-[#20231E] px-1.5 py-0.5 rounded ${currentSubject.highlightClass}`}
                       >
@@ -1546,38 +1546,38 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
           role="dialog"
           aria-modal="true"
           aria-labelledby="export-modal-title"
-          className="fixed inset-0 z-50 bg-[#20231E]/40 backdrop-blur-sm flex items-center justify-center p-4 print:hidden"
+          className="fixed inset-0 z-50 bg-[#20231E]/40 dark:bg-black/65 backdrop-blur-sm flex items-center justify-center p-4 print:hidden"
         >
-          <div className="bg-white rounded-3xl border border-[#20231E] max-w-lg w-full p-6 sm:p-7 space-y-5 shadow-xl">
-            <div className="flex items-center justify-between border-b border-[#20231E]/10 pb-3.5">
-              <h3 id="export-modal-title" className="text-base font-semibold text-[#20231E]">
+          <div className="bg-white dark:bg-[#1A1D18] rounded-3xl border border-[#20231E] dark:border-[#F2F0E8]/20 max-w-lg w-full p-6 sm:p-7 space-y-5 shadow-xl">
+            <div className="flex items-center justify-between border-b border-[#20231E]/10 dark:border-[#F2F0E8]/12 pb-3.5">
+              <h3 id="export-modal-title" className="text-base font-semibold text-[#20231E] dark:text-[#F2F0E8]">
                 Export Scientific Note
               </h3>
               <button
                 type="button"
                 onClick={() => setShowExportModal(false)}
                 aria-label="Close export modal"
-                className="p-1.5 rounded-full hover:bg-[#F7F6F0] text-[#4E5349]"
+                className="p-1.5 rounded-full hover:bg-[#F7F6F0] text-[#4E5349] dark:hover:bg-[#262A23] dark:text-[#A8AEA2]"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="rounded-2xl bg-[#F7F6F0] border border-[#20231E]/15 p-5 space-y-3">
-              <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#4E5349]">
+            <div className="rounded-2xl bg-[#F7F6F0] dark:bg-[#131612] border border-[#20231E]/15 dark:border-[#F2F0E8]/15 p-5 space-y-3">
+              <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#4E5349] dark:text-[#A8AEA2]">
                 Document Preview
               </div>
-              <div className="smiles-math-output text-lg text-[#20231E] leading-relaxed whitespace-pre-wrap">
+              <div className="smiles-math-output text-lg text-[#20231E] dark:text-[#F2F0E8] leading-relaxed whitespace-pre-wrap">
                 {formatTextWithSubscriptsForPrint(documentText)}
               </div>
             </div>
 
             {latexPreview && (
               <div className="space-y-1.5">
-                <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#4E5349]">
+                <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#4E5349] dark:text-[#A8AEA2]">
                   LaTeX
                 </div>
-                <code className="block text-xs font-mono text-[#20231E] bg-[#F7F6F0] border border-[#20231E]/15 rounded-xl p-3 break-words">
+                <code className="block text-xs font-mono text-[#20231E] dark:text-[#F2F0E8] bg-[#F7F6F0] dark:bg-[#131612] border border-[#20231E]/15 dark:border-[#F2F0E8]/15 rounded-xl p-3 break-words">
                   {latexPreview}
                 </code>
               </div>
@@ -1587,14 +1587,14 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
               <button
                 type="button"
                 onClick={() => void handleCopy('latex')}
-                className="smiles-btn-lift px-4 py-2.5 rounded-full bg-[#F7F6F0] hover:bg-[#D7ED9A]/50 border border-[#20231E]/15 text-xs font-medium text-[#20231E]"
+                className="smiles-btn-lift px-4 py-2.5 rounded-full bg-[#F7F6F0] hover:bg-[#D7ED9A]/50 border border-[#20231E]/15 text-xs font-medium text-[#20231E] dark:bg-[#242821] dark:hover:bg-[#D7ED9A]/20 dark:border-[#F2F0E8]/15 dark:text-[#F2F0E8]"
               >
                 {copiedMode === 'latex' ? 'Copied LaTeX' : 'Copy LaTeX'}
               </button>
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="smiles-btn-lift inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#20231E] hover:bg-[#32362F] text-white text-xs font-medium"
+                className="smiles-btn-lift inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#20231E] hover:bg-[#32362F] text-white dark:bg-[#D7ED9A] dark:hover:bg-[#e3f4b3] dark:text-[#121411] text-xs font-medium"
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>Print / Save PDF</span>
