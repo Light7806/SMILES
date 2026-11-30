@@ -57,17 +57,15 @@ function FloatingImageCard({
 }) {
   return (
     <figure
-      className={`group flex flex-col items-center gap-2 transition-transform duration-300 hover:rotate-0 hover:-translate-y-1 ${className}`}
+      className={`group flex flex-col items-center gap-1 transition-transform duration-300 hover:rotate-0 hover:-translate-y-1 ${className}`}
     >
-      <div className="w-full rounded-2xl bg-white overflow-hidden ring-1 ring-[#20231E]/10 dark:ring-[#F2F0E8]/15 shadow-[0_18px_38px_-16px_rgba(32,35,30,0.22)] dark:shadow-[0_22px_48px_-14px_rgba(0,0,0,0.75)]">
-        <img
-          src={card.image}
-          alt={card.alt}
-          loading="lazy"
-          decoding="async"
-          className="w-full h-auto block object-contain"
-        />
-      </div>
+      <img
+        src={card.image}
+        alt={card.alt}
+        loading="lazy"
+        decoding="async"
+        className="w-full h-auto block select-none"
+      />
       <figcaption className="text-center text-xs sm:text-[13px] font-medium tracking-[-0.01em] text-[#20231E] dark:text-[#F2F0E8]/90">
         {card.title}
       </figcaption>
@@ -122,7 +120,7 @@ export function WhySmiles() {
             <FloatingImageCard
               key={card.id}
               card={card}
-              className={`absolute w-[220px] lg:w-[255px] ${card.desktopClass}`}
+              className={`absolute w-[225px] lg:w-[260px] ${card.desktopClass}`}
             />
           ))}
         </div>
