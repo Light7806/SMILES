@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('smilesDesktop', {
   dragMove: () => ipcRenderer.send('drag-move'),
   dragEnd: () => ipcRenderer.send('drag-end'),
   request: (path, body) => ipcRenderer.invoke('request',path,body),
+  prepareSpeech: () => ipcRenderer.invoke('prepare-speech'),
+  transcribe: samples => ipcRenderer.invoke('transcribe', samples),
   copy: text => ipcRenderer.invoke('copy',text),
   settings: () => ipcRenderer.invoke('settings'),
   saveBackend: url => ipcRenderer.invoke('backend',url),

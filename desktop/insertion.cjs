@@ -10,7 +10,7 @@ function createInsertion({owner=process.pid,script=path.join(__dirname,'windows-
  createInterface({input:child.stdout}).on('line',line=>{try{const reply=JSON.parse(line);const p=pending.get(reply.id);if(!p)return;pending.delete(reply.id);clearTimeout(p.timer);reply.error?p.reject(Error(reply.error)):p.resolve(reply.value);}catch{}});
  function request(op,data={}){return new Promise((resolve,reject)=>{if(closed)return reject(Error('Windows insertion unavailable.'));const id=++next;const timer=setTimeout(()=>{pending.delete(id);reject(Error('Windows insertion timed out. Use Copy instead.'));},5000);pending.set(id,{resolve,reject,timer});child.stdin.write(JSON.stringify({id,op,...data})+'\n');});}
  async function observe(){if(polling)return;polling=true;try{const s=await request('snapshot');if(s.hwnd!=='0'&&s.process!==owner)last=s;}catch{}finally{polling=false;}}
- const interval=setInterval(observe,200);observe();
+ const interval=setInterval(observe,100);observe();
  return {
   async capture(){target=null;const s=await request('snapshot');if(s.hwnd!=='0'&&s.process!==owner)last=s;target=last?{...last}:null;return Boolean(target);},
   async insert(text){const destination=target;target=null;if(typeof text!=='string'||!text.trim()||text.length>20000)throw Error('Invalid insertion text.');if(!destination)throw Error('No external text field selected. Use Copy instead.');return request('insert',{target:destination,text});},

@@ -1,29 +1,60 @@
 {
   "appId": "in.smiles.dictation",
   "productName": "SMILES",
-  "extraResources": [{"from":"release/model-en-us-0.15.tar.gz","to":"model-en-us-0.15.tar.gz"},{"from":"desktop/Vosk-LICENSE.txt","to":"licenses/vosk-browser-LICENSE"}],
+  "extraResources": [
+    {"from":"release/speech-model","to":"speech-model"},
+    {"from":"desktop/Moonshine-LICENSE.txt","to":"licenses/moonshine-LICENSE"}
+  ],
   "directories": {
     "output": "release"
   },
   "files": [
     "desktop/main.cjs",
     "desktop/preload.cjs",
+    "desktop/speech-worker.mjs",
+    "desktop/speech-audio.mjs",
     "desktop-dist/**/*",
     "package.json",
     "desktop/insertion.cjs",
     "desktop/windows-input.ps1",
     "desktop/icon.ico",
     "desktop/icon.png",
-    "desktop/backend.json"
+    "desktop/backend.json",
+    "node_modules/@huggingface/**/*",
+    "node_modules/onnxruntime-common/**/*",
+    "node_modules/onnxruntime-node/**/*",
+    "!node_modules/onnxruntime-web/**",
+    "!node_modules/sharp/**",
+    "!node_modules/@img/**",
+    "!node_modules/lucide-react/**",
+    "!node_modules/express/**",
+    "!node_modules/react/**",
+    "!node_modules/react-dom/**",
+    "!node_modules/ws/**",
+    "!node_modules/onnxruntime-node/bin/napi-v6/darwin/**",
+    "!node_modules/onnxruntime-node/bin/napi-v6/linux/**",
+    "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**",
+    "!node_modules/onnxruntime-node/bin/napi-v6/win32/x64/DirectML.dll",
+    "!node_modules/onnxruntime-node/bin/napi-v6/win32/x64/dxcompiler.dll",
+    "!node_modules/onnxruntime-node/bin/napi-v6/win32/x64/dxil.dll",
+    "!node_modules/@huggingface/transformers/dist/transformers.web*",
+    "!node_modules/@huggingface/transformers/dist/transformers.js",
+    "!node_modules/@huggingface/transformers/dist/transformers.min.js",
+    "!node_modules/@huggingface/transformers/dist/ort-wasm*",
+    "!node_modules/@huggingface/transformers/src/**",
+    "!node_modules/@huggingface/transformers/types/**",
+    "!node_modules/**/*.map",
+    "!node_modules/**/*.d.ts"
   ],
   "win": {
     "target": "nsis",
     "icon": "desktop/icon.ico"
   },
   "asarUnpack": [
-    "desktop/windows-input.ps1"
+    "desktop/windows-input.ps1",
+    "node_modules/onnxruntime-node/bin/**"
   ],
-  "compression": "store",
+  "compression": "normal",
   "nsis": {
     "oneClick": false,
     "perMachine": false,

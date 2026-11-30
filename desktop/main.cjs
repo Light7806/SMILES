@@ -1,5 +1,5 @@
 const {createInsertion}=require('./insertion.cjs');
-const {app,BrowserWindow,ipcMain,globalShortcut,dialog,clipboard,Menu,screen,protocol,net}=require('electron');
+const {app,BrowserWindow,ipcMain,globalShortcut,dialog,clipboard,Menu,screen,protocol,net,utilityProcess}=require('electron');
 const path=require('node:path');
 const fs=require('node:fs');
 const {pathToFileURL}=require('node:url');
@@ -7,6 +7,54 @@ protocol.registerSchemesAsPrivileged([{scheme:'smiles',privileges:{standard:true
 const defaultBackend = require('./backend.json').origin;
 let win,config,configPath,insertion,dragOrigin=null,topTimer=null;
 let quitting=false;
+let speechWorker=null,nextSpeechId=0;
+const speechPending=new Map();
+
+function failSpeechWorker(message){
+  speechWorker=null;
+  for(const item of speechPending.values()){
+    clearTimeout(item.timer);
+    item.reject(Error(message));
+  }
+  speechPending.clear();
+}
+
+function getSpeechModelDir(){
+  const packaged=path.join(process.resourcesPath,'speech-model');
+  if(app.isPackaged || fs.existsSync(packaged))return packaged;
+  const sibling=path.resolve(__dirname,'../../speech-model');
+  if(fs.existsSync(sibling))return sibling;
+  return path.resolve(__dirname,'../release/speech-model');
+}
+
+function ensureSpeechWorker(){
+  if(speechWorker)return speechWorker;
+  speechWorker=utilityProcess.fork(path.join(__dirname,'speech-worker.mjs'));
+  speechWorker.on('message',reply=>{
+    const item=speechPending.get(reply?.id);
+    if(!item)return;
+    speechPending.delete(reply.id);
+    clearTimeout(item.timer);
+    if(reply.error)item.reject(Error(reply.error));
+    else item.resolve(reply);
+  });
+  speechWorker.on('exit',code=>failSpeechWorker(`Speech worker stopped (${code}).`));
+  return speechWorker;
+}
+
+function callSpeechWorker(op,payload,timeoutMs){
+  return new Promise((resolve,reject)=>{
+    const worker=ensureSpeechWorker();
+    const id=++nextSpeechId;
+    const timer=setTimeout(()=>{
+      speechPending.delete(id);
+      reject(Error('Local speech recognition timed out.'));
+    },timeoutMs);
+    speechPending.set(id,{resolve,reject,timer});
+    worker.postMessage({id,op,modelDir:getSpeechModelDir(),...payload});
+  });
+}
+
 app.on('before-quit',()=>{quitting=true;});
 function clampToDisplay(x,y){
   const displays=screen.getAllDisplays();
@@ -23,10 +71,9 @@ app.on('second-instance',()=>{
   const [x,y] = win.getPosition();
   const position = clampToDisplay(x,y);
   win.setPosition(position.x,position.y);
-  win.show();
+  win.showInactive();
   win.setAlwaysOnTop(true,'screen-saver',1);
   win.moveTop();
-  win.focus();
 });
 app.whenReady().then(()=>{
   configPath=path.join(app.getPath('userData'),'settings.json');
@@ -40,7 +87,9 @@ app.whenReady().then(()=>{
   const startPos=Number.isFinite(config.x)&&Number.isFinite(config.y)
     ? clampToDisplay(config.x,config.y)
     : clampToDisplay(bounds.x+bounds.width-360,bounds.y+bounds.height-380);
-  win=new BrowserWindow({width:56,height:56,transparent:true,hasShadow:false,x:startPos.x,y:startPos.y,alwaysOnTop:true,frame:false,resizable:false,minimizable:false,skipTaskbar:true,backgroundColor:'#00000000',icon:path.join(__dirname,'icon.ico'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true}});
+  win=new BrowserWindow({width:56,height:56,transparent:true,hasShadow:false,thickFrame:false,x:startPos.x,y:startPos.y,alwaysOnTop:true,focusable:false,frame:false,resizable:false,maximizable:false,minimizable:false,fullscreenable:false,skipTaskbar:true,backgroundColor:'#00000000',icon:path.join(__dirname,'icon.ico'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true}});
+  win.setMinimumSize(56,56);
+  win.setMaximumSize(56,56);
   const keepOnTop=()=>{
     if(quitting||!win||win.isDestroyed())return;
     if(win.isMinimized())win.restore();
@@ -69,19 +118,12 @@ app.whenReady().then(()=>{
   protocol.handle('smiles',async request=>{
     const url=new URL(request.url);
     if(url.host!=='desktop' || request.method!=='GET')return new Response(null,{status:404});
-    let file;
-    if(url.pathname==='/model-en-us-0.15.tar.gz'){
-      const assets=app.isPackaged ? process.resourcesPath : path.resolve(__dirname,'../release');
-      file=path.join(assets,'model-en-us-0.15.tar.gz');
-    }else{
-      if(!/^\/(?:index\.html|assets\/[\w.-]+)$/.test(url.pathname))return new Response(null,{status:404});
-      file=path.join(uiRoot,url.pathname.slice(1));
-    }
-    const res=await net.fetch(pathToFileURL(file).href);
-    if(url.pathname==='/assets/speech-worker.js')res.headers.set('Content-Security-Policy', "default-src 'none'; script-src 'unsafe-eval'; connect-src 'self' data:;");
-    return res;
+    if(!/^\/(?:index\.html|assets\/[\w.-]+)$/.test(url.pathname))return new Response(null,{status:404});
+    const file=path.join(uiRoot,url.pathname.slice(1));
+    return net.fetch(pathToFileURL(file).href);
   });
   win.loadURL('smiles://desktop/index.html');
+  void callSpeechWorker('prepare',{},60000).catch(()=>{});
   const trusted=contents=>contents===win.webContents;
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   win.webContents.on('will-navigate',event=>event.preventDefault());
@@ -89,7 +131,7 @@ app.whenReady().then(()=>{
   win.webContents.session.setPermissionRequestHandler(async(contents,permission,callback,details)=>{
     if(!trusted(contents)||permission!=='media'||details.mediaTypes?.includes('video')) return callback(false);
     if(!config.microphone){
-      const result=await dialog.showMessageBox(win,{type:'question',buttons:['Allow microphone','Not now'],defaultId:0,cancelId:1,message:'Allow SMILES to record when you press the microphone?',detail:'Speech uses browser recognition when available, with an offline backup. Marked chemistry phrases may use the SMILES service. Recording stops when you press Stop or after 25 seconds. Nothing is recorded while idle.'});
+      const result=await dialog.showMessageBox({type:'question',buttons:['Allow microphone','Not now'],defaultId:0,cancelId:1,message:'Allow SMILES to record when you press the microphone?',detail:'Speech is transcribed locally on your device. Marked chemistry phrases may use the SMILES service. Recording stops when you press Stop or after 25 seconds. Nothing is recorded while idle.'});
       config.microphone=result.response===0;
       fs.writeFileSync(configPath,JSON.stringify(config));
     }
@@ -98,35 +140,47 @@ app.whenReady().then(()=>{
   insertion=createInsertion({script:path.join(__dirname.replace('app.asar','app.asar.unpacked'),'windows-input.ps1')});
   function guard(event){if(!trusted(event.sender)||event.senderFrame!==win.webContents.mainFrame)throw Error('Untrusted request');}
   let bubble, bubbleReady=false, label='';
+  const BUBBLE_WIDTH=120,BUBBLE_HEIGHT=36;
   const positionBubble=()=>{
     if(!bubble || bubble.isDestroyed())return;
     const badge=win.getBounds(), area=screen.getDisplayMatching(badge).workArea;
-    const x=Math.max(area.x,Math.min(badge.x-30,area.x+area.width-116));
-    bubble.setPosition(x,badge.y-area.y>=36 ? badge.y-33 : badge.y+badge.height+3);
+    const x=Math.max(area.x,Math.min(badge.x-32,area.x+area.width-BUBBLE_WIDTH));
+    const y=badge.y-area.y>=BUBBLE_HEIGHT+4 ? badge.y-BUBBLE_HEIGHT-3 : badge.y+badge.height+3;
+    bubble.setBounds({x,y,width:BUBBLE_WIDTH,height:BUBBLE_HEIGHT});
   };
   win.on('move',positionBubble);
   const paintBubble=async()=>{
     const current=label;
     if(!current || !bubbleReady || !bubble || bubble.isDestroyed())return;
-    await bubble.webContents.executeJavaScript('document.body.textContent='+JSON.stringify(current));
+    await bubble.webContents.executeJavaScript('document.getElementById("pill").textContent='+JSON.stringify(current));
     if(label===current && !quitting && !bubble.isDestroyed()){
       positionBubble();
       bubble.showInactive();
     }
   };
+  const ensureBubble=()=>{
+    if(bubble)return;
+    bubble=new BrowserWindow({parent:win,width:BUBBLE_WIDTH,height:BUBBLE_HEIGHT,frame:false,transparent:true,thickFrame:false,show:false,focusable:false,skipTaskbar:true,resizable:false,maximizable:false,minimizable:false,fullscreenable:false,hasShadow:false,backgroundColor:'#00000000',webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
+    bubble.setMinimumSize(BUBBLE_WIDTH,BUBBLE_HEIGHT);
+    bubble.setMaximumSize(BUBBLE_WIDTH,BUBBLE_HEIGHT);
+    bubble.setIgnoreMouseEvents(true);
+    bubble.setAlwaysOnTop(true,'screen-saver',1);
+    bubble.webContents.once('did-finish-load',()=>{bubbleReady=true;void paintBubble();});
+    const html='<meta charset="utf-8"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}body{display:grid;place-items:center}#pill{border-radius:16px;padding:5px 12px;background:#20211f;color:white;font:600 13px "Segoe UI",sans-serif;white-space:nowrap}</style><body><span id="pill"></span></body>';
+    void bubble.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html));
+  };
+  ensureBubble();
   ipcMain.on('badge-status',(event,value)=>{
     guard(event);
-    if(!['','Listening','Transcribing','Formatting',"Didn’t catch it",'Try again'].includes(value))return;
+    if(!['','Listening','Transcribing','Formatting','Copied',"Didn’t catch it",'Try again'].includes(value))return;
     label=value;
-    if(!value){bubble?.hide();return;}
-    if(!bubble){
-      bubble=new BrowserWindow({parent:win,width:116,height:30,frame:false,transparent:true,show:false,focusable:false,skipTaskbar:true,resizable:false,hasShadow:false,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
-      bubble.setIgnoreMouseEvents(true);
-      bubble.setAlwaysOnTop(true,'screen-saver',1);
-      bubble.webContents.once('did-finish-load',()=>{bubbleReady=true;void paintBubble();});
-      const html='<meta charset="utf-8"><style>html{display:grid;place-items:center;height:100%}body{margin:0;border-radius:16px;padding:5px 12px;background:#20211f;color:white;font:600 13px "Segoe UI",sans-serif}</style><body></body>';
-      void bubble.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html));
-    }else{void paintBubble();}
+    if(!value){
+      bubble?.hide();
+      if(bubbleReady && bubble && !bubble.isDestroyed())void bubble.webContents.executeJavaScript('document.getElementById("pill").textContent=""').catch(()=>{});
+      return;
+    }
+    ensureBubble();
+    void paintBubble();
   });
   ipcMain.on('drag-start',event=>{
     guard(event);
@@ -161,6 +215,32 @@ app.whenReady().then(()=>{
   });
   ipcMain.handle('settings',event=>{guard(event);return {backend:config.backend,shortcut:globalShortcut.isRegistered('Control+Space')};});
   ipcMain.handle('backend',(event,value)=>{guard(event);const url=new URL(value);if(url.protocol!=='https:'&&!(url.protocol==='http:'&&['localhost','127.0.0.1'].includes(url.hostname)))throw Error('Use HTTPS or localhost.');if(url.username||url.password)throw Error('Credentials are not allowed in the URL.');config.backend=url.origin;fs.writeFileSync(configPath,JSON.stringify(config));return config.backend;});
+  ipcMain.handle('prepare-speech',async event=>{
+    guard(event);
+    await callSpeechWorker('prepare',{},60000);
+    return true;
+  });
+  ipcMain.handle('transcribe',async(event,samples)=>{
+    guard(event);
+    let floatSamples;
+    if(samples instanceof Float32Array){
+      floatSamples=samples;
+    }else if(ArrayBuffer.isView(samples)){
+      if(samples.byteLength>2400000)throw Error('Recording is too large');
+      const aligned=samples.byteOffset%4===0
+        ? samples.buffer.slice(samples.byteOffset,samples.byteOffset+samples.byteLength)
+        : Uint8Array.from(new Uint8Array(samples.buffer,samples.byteOffset,samples.byteLength)).buffer;
+      floatSamples=new Float32Array(aligned);
+    }else if(samples instanceof ArrayBuffer){
+      if(samples.byteLength>2400000)throw Error('Recording is too large');
+      floatSamples=new Float32Array(samples);
+    }else{
+      throw Error('Invalid audio buffer.');
+    }
+    if(floatSamples.length>600000)throw Error('Recording is too large');
+    const reply=await callSpeechWorker('transcribe',{samples:floatSamples},20000);
+    return reply.text||'';
+  });
   ipcMain.handle('request',async(event,route,body)=>{
     guard(event);
     if(!['/api/health','/api/interpret','/api/balance','/api/review','/api/v1/speech/transcribe'].includes(route))throw Error('Unsupported endpoint');
@@ -173,7 +253,7 @@ app.whenReady().then(()=>{
   ipcMain.handle('confirm-correction', async (event, question)=>{
     guard(event);
     if (typeof question !== 'string' || question.length > 500) return false;
-    const answer = await dialog.showMessageBox(win,{type:'question',message:question,
+    const answer = await dialog.showMessageBox({type:'question',message:question,
       buttons:['Keep dictation','Change product'], defaultId:0, cancelId:0});
     return answer.response === 1;
   });
@@ -181,6 +261,6 @@ app.whenReady().then(()=>{
   ipcMain.on('quit',event=>{guard(event);app.quit();});
   globalShortcut.register('Control+Space',()=>win.webContents.send('toggle'));
 });
-app.on('will-quit',()=>{if(topTimer)clearInterval(topTimer);globalShortcut.unregisterAll();insertion?.close();});
+app.on('will-quit',()=>{if(topTimer)clearInterval(topTimer);globalShortcut.unregisterAll();insertion?.close();try{speechWorker?.kill();}catch{}failSpeechWorker('Closing');});
 app.on('window-all-closed',()=>app.quit());
 }

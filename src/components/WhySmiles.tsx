@@ -20,7 +20,7 @@ const FLOATING_CARDS: FloatingUseCase[] = [
     image: chatbotImg,
     alt: 'ChatGPT balancing Fe + O₂ → Fe₂O₃',
     desktopClass:
-      'top-0 left-[10%] lg:left-[13%] -rotate-2',
+      'top-0 left-0 lg:left-[1.5%] w-[270px] lg:w-[312px] -rotate-2',
   },
   {
     id: 'google',
@@ -28,7 +28,7 @@ const FLOATING_CARDS: FloatingUseCase[] = [
     image: googleImg,
     alt: 'Google search for Molar mass of H₂SO₄',
     desktopClass:
-      'top-4 lg:top-5 right-0 rotate-2',
+      'top-2 lg:top-3 right-0 w-[270px] lg:w-[312px] rotate-2',
   },
   {
     id: 'notepad',
@@ -36,7 +36,7 @@ const FLOATING_CARDS: FloatingUseCase[] = [
     image: notepadImg,
     alt: 'Chemistry notes with inline formulas H₂SO₄, C₆H₁₂O₆, NaCl, and CaCO₃',
     desktopClass:
-      'bottom-3 lg:bottom-4 left-0 rotate-[1.5deg]',
+      'bottom-3 lg:bottom-4 left-0 w-[225px] lg:w-[260px] rotate-[1.5deg]',
   },
   {
     id: 'question-paper',
@@ -44,7 +44,7 @@ const FLOATING_CARDS: FloatingUseCase[] = [
     image: questionPaperImg,
     alt: 'Word Question Paper with balanced reaction CaCO₃ + H₂SO₄ → CaSO₄ + CO₂ + H₂O',
     desktopClass:
-      'bottom-0 right-[10%] lg:right-[13%] -rotate-[1.5deg]',
+      'bottom-0 right-[10%] lg:right-[13%] w-[225px] lg:w-[260px] -rotate-[1.5deg]',
   },
 ];
 
@@ -114,13 +114,13 @@ export function WhySmiles() {
         </div>
 
         {/* Desktop Orbital Floating Layout (fits single viewport) */}
-        <div className="hidden md:block relative h-[490px] lg:h-[530px]">
+        <div className="hidden md:block relative h-[560px] lg:h-[590px]">
           <CenterHeadline className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-[230px] lg:w-[280px]" />
           {FLOATING_CARDS.map((card) => (
             <FloatingImageCard
               key={card.id}
               card={card}
-              className={`absolute w-[225px] lg:w-[260px] ${card.desktopClass}`}
+              className={`absolute ${card.desktopClass}`}
             />
           ))}
         </div>

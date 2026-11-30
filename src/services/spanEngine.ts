@@ -355,7 +355,7 @@ export function extractMarkedSpans(input: string): MarkedSpan[] {
 
     const trailing = input.slice(markerEnd);
     const isStandaloneSentence =
-      spanStart === 0 && /^\s*\.?\s*$/.test(trailing);
+      spanStart === 0 && /^\s*[.,]?\s*$/.test(trailing);
 
     const end = isStandaloneSentence ? input.length : markerEnd;
     const original = input.slice(spanStart, end);

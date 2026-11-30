@@ -92,3 +92,17 @@ test('stop completes promptly with interim text if browser onend stalls', async 
   assert.deepEqual(s.completed, ['zinc chloride as formula']);
   assert.equal(s.states.at(-1), 'idle');
 });
+test('mobile permission hook fires before showing blocked error, and mobile error omits Windows settings', () => {
+  const blocked = [];
+  const s = setup({mobile: true, onPermissionBlocked: code => blocked.push(code)});
+  s.session.start();
+  s.recognition.onerror({error: 'not-allowed'});
+  assert.deepEqual(blocked, ['not-allowed']);
+  assert.equal(s.messages.length, 1);
+
+  const directMobile = setup({mobile: true});
+  directMobile.session.start();
+  directMobile.recognition.onerror({error: 'not-allowed'});
+  assert.doesNotMatch(directMobile.messages.at(-1), /Windows/);
+  assert.match(directMobile.messages.at(-1), /address bar/);
+});

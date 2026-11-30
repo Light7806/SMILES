@@ -13,7 +13,7 @@ function Widget(){
  const [dragging,setDragging]=useState(false);
  const output=useRef('');
  const setOutput=(text:string)=>{output.current=text;};
- const stopRecording=useRef<null|(()=>void)>(null),busy=useRef(false),timer=useRef<any>(null),toggle=useRef(()=>{});
+ const stopRecording=useRef<null|(()=>void)>(null),busy=useRef(false),connecting=useRef(false),cancelled=useRef(false),timer=useRef<any>(null),toggle=useRef(()=>{});
  const dragRef=useRef<{active:boolean;moved:boolean;startX:number;startY:number;pointerId:number}>({active:false,moved:false,startX:0,startY:0,pointerId:-1});
  const suppressClickRef=useRef(false);
  const statusTimer=useRef<number|undefined>(undefined);
@@ -23,25 +23,48 @@ function Widget(){
   if(duration)statusTimer.current=window.setTimeout(()=>bridge.status(''),duration);
  }
  useEffect(()=>bridge.onToggle(()=>toggle.current()),[]);
- useEffect(()=>{void prepareSpeech().catch(()=>{});},[]);
+ useEffect(()=>{
+  void prepareSpeech().catch(()=>{});
+  void bridge.request('/api/health').catch(()=>{});
+ },[]);
  async function start(){
   if(stopRecording.current){stopRecording.current();return;}
-  if(busy.current)return;
-  busy.current=true;showStatus('');setState('Connecting');setMessage('Preparing offline speech...');
+  if(busy.current){
+   if(connecting.current){cancelled.current=true;setMessage('Cancelled.');}
+   return;
+  }
+  busy.current=true;connecting.current=true;cancelled.current=false;
+  showStatus('');setState('Connecting');setMessage('Starting microphone...');
   let stream:MediaStream|undefined;
+  let speech:Awaited<ReturnType<typeof startDesktopSpeech>>|undefined;
   try{
-   await bridge.captureTarget();
-   await prepareSpeech();
-   stream=await navigator.mediaDevices.getUserMedia({audio:true});
-   const finish=await startDesktopSpeech(stream);
+   const [,micStream]=await Promise.all([
+    bridge.captureTarget(),
+    navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}}),
+   ]);
+   stream=micStream;
+   if(cancelled.current){
+    stream.getTracks().forEach(t=>t.stop());
+    busy.current=false;connecting.current=false;setState('Ready');
+    return;
+   }
+   speech=await startDesktopSpeech(stream);
+   if(cancelled.current){
+    speech.dispose();
+    stream.getTracks().forEach(t=>t.stop());
+    busy.current=false;connecting.current=false;setState('Ready');
+    return;
+   }
+   connecting.current=false;
+   const activeSpeech=speech;
+   const releaseStream=()=>stream?.getTracks().forEach(t=>t.stop());
    const stop=async()=>{
     stopRecording.current=null;
     clearTimeout(timer.current);
     setState('Processing');
     showStatus('Transcribing');
-    stream?.getTracks().forEach(t=>t.stop());
     try{
-     const text=(await finish()).trim();
+     const text=(await activeSpeech.finish(releaseStream)).trim();
      if(!text){showStatus('Didn’t catch it',2000);setMessage('No speech captured.');return;}
      setOutput(text);
      if(extractMarkedSpans(text).length){
@@ -51,15 +74,30 @@ function Widget(){
       if(result.clarifications.length){setMessage(result.statusNote+' Review and copy when ready.');showStatus('');return;}
      }
      const placement=await bridge.insert(output.current);
-     setMessage(placement.inserted?'Text inserted.':placement.message);
-     showStatus('');
-    }catch(e:any){showStatus('Try again',2000);setMessage(e.message);}
-    finally{busy.current=false;setState('Ready');}
+     if(placement.inserted){
+      setMessage('Text inserted.');
+      showStatus('');
+     }else{
+      await bridge.copy(output.current).catch(()=>{});
+      setMessage((placement.message?placement.message+' ':'')+'Copied to clipboard.');
+      showStatus('Copied',2000);
+     }
+    }catch(e:any){
+     releaseStream();
+     activeSpeech.dispose();
+     showStatus('Try again',2000);
+     setMessage(e.message);
+    }finally{busy.current=false;setState('Ready');}
    };
    stopRecording.current=stop;
    setState('Listening');showStatus('Listening',2000);setMessage('Listening locally.');
    timer.current=setTimeout(stop,25000);
-  }catch(e:any){stream?.getTracks().forEach(t=>t.stop());busy.current=false;setState('Ready');showStatus('Try again',2000);setMessage(e.message);}
+  }catch(e:any){
+   speech?.dispose();
+   stream?.getTracks().forEach(t=>t.stop());
+   connecting.current=false;busy.current=false;setState('Ready');
+   showStatus('Try again',2000);setMessage(e.message);
+  }
  }
  toggle.current=start;
  const listening = state === 'Listening';

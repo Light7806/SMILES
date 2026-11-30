@@ -1,68 +1,147 @@
-import { Model } from 'vosk-browser';
 import processorUrl from '../public/pcm-worklet.js?url&no-inline';
 
-let loading: Promise<Model> | undefined;
-export function prepareSpeech() {
-  if (!loading) loading = new Promise<Model>((resolve, reject) => {
-    const model = new Model('smiles://desktop/model-en-us-0.15.tar.gz', -1);
-    const failed = () => { model.terminate(); reject(Error('Offline speech model could not load.')); };
-    const timeout = window.setTimeout(failed, 60000);
-    model.on('error', event => { console.error('Offline speech initialization:',event); clearTimeout(timeout); failed(); });
-    model.on('load', message => {
-      clearTimeout(timeout);
-      if ('result' in message && message.result) resolve(model);
-      else failed();
-    });
-  }).catch(error => { loading = undefined; throw error; });
-  return loading;
-}
+const bridge = (window as any).smilesDesktop;
+const SAMPLE_RATE = 16000;
+const MAX_SAMPLES = SAMPLE_RATE * 30;
+const STOP_DRAIN_MS = 140;
 
-export async function startLocalSpeech(stream: MediaStream) {
-  const model = await prepareSpeech();
-  const context = new AudioContext({ sampleRate: 16000 });
+let modelLoading: Promise<void> | undefined;
+let audioSetup: Promise<{ context: AudioContext }> | undefined;
+
+async function createWorkletContext() {
+  const context = new AudioContext({ sampleRate: SAMPLE_RATE });
   try {
     await context.audioWorklet.addModule(processorUrl);
-    await context.resume();
-    const source = context.createMediaStreamSource(stream);
-    const node = new AudioWorkletNode(context, 'pcm-capture');
-    const recognizer = new model.KaldiRecognizer(16000);
-    const words: string[] = [];
-    let pending = 0, flushed = false, finalRequested = false;
-    let finish!: (text: string) => void, fail!: (error: Error) => void;
-    const done = new Promise<string>((resolve,reject) => {finish=resolve; fail=reject;});
-    // An asynchronous worker failure may arrive before the user presses Stop.
-    void done.catch(()=>{});
-    function finalize() {
-      if (flushed && pending === 0 && !finalRequested) {
-        finalRequested = true;
-        recognizer.retrieveFinalResult();
-      }
+    return { context };
+  } catch (error) {
+    await context.close().catch(() => {});
+    throw error;
+  }
+}
+
+async function ensureWorkletContext() {
+  if (audioSetup) {
+    try {
+      const entry = await audioSetup;
+      if (entry.context.state !== 'closed') return entry;
+    } catch {
+      audioSetup = undefined;
     }
-    recognizer.on('result', message => {
-      if ('result' in message && 'text' in message.result && message.result.text) words.push(message.result.text);
-      if (finalRequested) finish(words.join(' '));
-      else { pending--; finalize(); }
+  }
+  audioSetup = createWorkletContext().catch(error => {
+    audioSetup = undefined;
+    throw error;
+  });
+  return audioSetup;
+}
+
+export function prepareSpeech(): Promise<void> {
+  if (!modelLoading) {
+    modelLoading = Promise.resolve(bridge.prepareSpeech()).catch(error => {
+      modelLoading = undefined;
+      throw error;
     });
-    recognizer.on('partialresult', () => { pending--; finalize(); });
-    recognizer.on('error', () => fail(Error('Local recognition failed.')));
-    node.port.onmessage = ({data}) => {
-      if (data === 'flushed') { flushed=true; finalize(); return; }
-      pending++;
-      recognizer.acceptWaveformFloat(Float32Array.from(new Int16Array(data), n=>n/32768),16000);
-    };
-    source.connect(node);
-    node.connect(context.destination); // processor emits silence
-    return async () => {
-      source.disconnect();
-      node.port.postMessage('stop');
-      const timeout=window.setTimeout(()=>fail(Error('Local recognition timed out.')),10000);
-      try {return await done;}
-      finally {
-        clearTimeout(timeout);
-        recognizer.remove();
-        node.disconnect();
-        await context.close();
+  }
+  void ensureWorkletContext().catch(() => {});
+  return modelLoading;
+}
+
+export type LocalSpeechSession = {
+  finish: (releaseStream?: () => void) => Promise<string>;
+  dispose: () => void;
+};
+
+export async function startLocalSpeech(stream: MediaStream): Promise<LocalSpeechSession> {
+  void prepareSpeech().catch(() => {});
+  const { context } = await ensureWorkletContext();
+  await context.resume();
+
+  let source: MediaStreamAudioSourceNode;
+  let activeContext = context;
+  let temporaryContext = false;
+  try {
+    source = activeContext.createMediaStreamSource(stream);
+  } catch {
+    const fresh = await createWorkletContext();
+    activeContext = fresh.context;
+    temporaryContext = true;
+    await activeContext.resume();
+    source = activeContext.createMediaStreamSource(stream);
+  }
+
+  const node = new AudioWorkletNode(activeContext, 'pcm-capture');
+  const zeroGain = activeContext.createGain();
+  zeroGain.gain.value = 0;
+
+  const chunks: ArrayBuffer[] = [];
+  let totalSamples = 0;
+  let flushed = false;
+  let resolveFlush!: () => void;
+  const flushedPromise = new Promise<void>(resolve => {
+    resolveFlush = resolve;
+  });
+
+  node.port.onmessage = ({ data }) => {
+    if (data === 'flushed') {
+      flushed = true;
+      resolveFlush();
+      return;
+    }
+    if (!(data instanceof ArrayBuffer) || totalSamples >= MAX_SAMPLES) return;
+    chunks.push(data);
+    totalSamples += data.byteLength >> 1;
+  };
+
+  source.connect(node);
+  node.connect(zeroGain);
+  zeroGain.connect(activeContext.destination);
+
+  let disposed = false;
+  const cleanupNodes = () => {
+    if (disposed) return;
+    disposed = true;
+    node.port.onmessage = null;
+    try { source.disconnect(); } catch {}
+    try { node.disconnect(); } catch {}
+    try { zeroGain.disconnect(); } catch {}
+    if (temporaryContext && activeContext.state !== 'closed') {
+      void activeContext.close().catch(() => {});
+    }
+  };
+
+  return {
+    async finish(releaseStream?: () => void): Promise<string> {
+      if (disposed) return '';
+      // Let trailing mic frames (e.g. final consonant of short words) reach the worklet.
+      await new Promise(resolve => window.setTimeout(resolve, STOP_DRAIN_MS));
+      if (!flushed) {
+        node.port.postMessage('stop');
+        await Promise.race([
+          flushedPromise,
+          new Promise<void>(resolve => window.setTimeout(resolve, 1500)),
+        ]);
       }
-    };
-  } catch(error) { await context.close(); throw error; }
+      cleanupNodes();
+      releaseStream?.();
+
+      if (!totalSamples) return '';
+      const samples = new Float32Array(Math.min(totalSamples, MAX_SAMPLES));
+      let offset = 0;
+      for (const chunk of chunks) {
+        const view = new Int16Array(chunk);
+        const take = Math.min(view.length, samples.length - offset);
+        for (let i = 0; i < take; i++) {
+          samples[offset++] = view[i] / 32768;
+        }
+        if (offset >= samples.length) break;
+      }
+
+      await prepareSpeech();
+      const text = await bridge.transcribe(samples);
+      return typeof text === 'string' ? text.trim() : '';
+    },
+    dispose() {
+      cleanupNodes();
+    },
+  };
 }

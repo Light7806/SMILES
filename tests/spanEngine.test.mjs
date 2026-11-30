@@ -105,6 +105,11 @@ test('standalone example prompts strip sentence-end period cleanly while mixed p
   assert.equal(glucoseSpans[0].original, 'Glucose as a formula.');
   assert.equal(glucoseSpans[0].queryText, 'Glucose as a formula');
 
+  const commaStandalone = extractMarkedSpans('Water as a formula,');
+  assert.equal(commaStandalone.length, 1);
+  assert.equal(commaStandalone[0].original, 'Water as a formula,');
+  assert.equal(commaStandalone[0].queryText, 'Water as a formula');
+
   const mixedSpans = extractMarkedSpans(
     'Today I learnt about sulfuric acid and sulfuric acid as a formula.'
   );

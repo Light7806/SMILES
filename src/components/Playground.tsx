@@ -20,7 +20,7 @@ import {
   formatSecondsCompact,
 } from '../lib/dictationStats.ts';
 import { createSmilesEngine } from '../services/engineAdapter.ts';
-import { webSpeechAdapter } from '../services/speechAdapter.ts';
+import { createPlaygroundSpeechAdapter } from '../services/speechAdapter.ts';
 import { extractMarkedSpans, getTrailingEquationContinuation } from '../services/spanEngine.ts';
 import type {
   ActiveSpeechSession,
@@ -192,6 +192,7 @@ function formatTextWithSubscriptsForPrint(text: string): React.ReactNode[] {
 
 const WIDGET_SIZE = 56;
 const STATS_POPOVER_WIDTH = 280;
+const DOUBLE_TAP_DELAY_MS = 250;
 const VIEWPORT_MARGIN = 8;
 
 function clampWidgetPosition(left: number, top: number) {
@@ -248,6 +249,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
     pointerId: -1,
   });
   const suppressWidgetClickRef = useRef(false);
+  const tapTimerRef = useRef<number | null>(null);
   const [showStatsPopover, setShowStatsPopover] = useState(false);
   const [, setProcessingSnippet] = useState('');
   const [dictationStats, setDictationStats] = useState({
@@ -288,6 +290,9 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
       active = false;
       if (prefetchTimerRef.current !== null) {
         window.clearTimeout(prefetchTimerRef.current);
+      }
+      if (tapTimerRef.current !== null) {
+        window.clearTimeout(tapTimerRef.current);
       }
       sessionRef.current?.dispose();
     };
@@ -466,7 +471,9 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
       return;
     }
 
-    const provider = webSpeechAdapter;
+    const provider = createPlaygroundSpeechAdapter({
+      speechConfigured: Boolean(health?.speechConfigured),
+    });
     if (!provider.isSupported()) {
       setDictationStatus('error');
       setStatusMessage(
@@ -515,7 +522,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
             return;
           }
           if (
-            /blocked|network|could not|unavailable|not support|stopped|without recognized words|disconnected/i.test(
+            /blocked|not granted|requires https|no microphone|network|could not|unavailable|not support|stopped|without recognized words|disconnected/i.test(
               msg
             )
           ) {
@@ -581,6 +588,10 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
     if (prefetchTimerRef.current !== null) {
       window.clearTimeout(prefetchTimerRef.current);
       prefetchTimerRef.current = null;
+    }
+    if (tapTimerRef.current !== null) {
+      window.clearTimeout(tapTimerRef.current);
+      tapTimerRef.current = null;
     }
     if (speechStateRef.current !== 'idle') {
       sessionRef.current?.stop();
@@ -719,7 +730,8 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
     if (!drag.active || drag.pointerId !== e.pointerId) return;
     const dx = e.clientX - drag.startX;
     const dy = e.clientY - drag.startY;
-    if (!drag.moved && Math.hypot(dx, dy) > 4) {
+    const threshold = e.pointerType === 'touch' ? 12 : 4;
+    if (!drag.moved && Math.hypot(dx, dy) > threshold) {
       drag.moved = true;
       setIsDraggingWidget(true);
     }
@@ -737,6 +749,10 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
     if (drag.moved) {
+      if (tapTimerRef.current !== null) {
+        window.clearTimeout(tapTimerRef.current);
+        tapTimerRef.current = null;
+      }
       suppressWidgetClickRef.current = true;
       window.setTimeout(() => {
         suppressWidgetClickRef.current = false;
@@ -751,8 +767,31 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
       return;
     }
     if (isProcessing || speechState === 'stopping') return;
-    setShowStatsPopover(false);
-    handleMicButtonClick();
+
+    // While active, a single tap stops dictation immediately.
+    if (speechStateRef.current !== 'idle') {
+      if (tapTimerRef.current !== null) {
+        window.clearTimeout(tapTimerRef.current);
+        tapTimerRef.current = null;
+      }
+      setShowStatsPopover(false);
+      handleMicButtonClick();
+      return;
+    }
+
+    // Idle: double-tap toggles dictation details; single tap starts dictation.
+    if (tapTimerRef.current !== null) {
+      window.clearTimeout(tapTimerRef.current);
+      tapTimerRef.current = null;
+      setShowStatsPopover((prev) => !prev);
+      return;
+    }
+
+    tapTimerRef.current = window.setTimeout(() => {
+      tapTimerRef.current = null;
+      setShowStatsPopover(false);
+      handleMicButtonClick();
+    }, DOUBLE_TAP_DELAY_MS);
   };
 
   const isListening = dictationStatus === 'listening';
@@ -1246,7 +1285,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                 <p className="text-[11px] leading-snug text-[#4E5349] dark:text-[#A8AEA2]">
                   {dictationStats.wordsDictated > 0
                     ? `Measured ${savings.speakingWpm} WPM speaking vs. ${savings.baselineTypingWpm} WPM average typing (${dictationStats.sessions} ${dictationStats.sessions === 1 ? 'dictation' : 'dictations'}).`
-                    : 'Single tap to dictate — automatically measures your speaking WPM and time saved.'}
+                    : 'Single tap to dictate, double-tap for details — automatically measures your speaking WPM and time saved.'}
                 </p>
               </div>
             )}
@@ -1283,7 +1322,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                     ? 'Finishing dictation…'
                     : isActiveListening
                       ? 'Tap to stop • Drag anywhere'
-                      : 'Tap to dictate • Right-click for details • Drag anywhere'
+                      : 'Tap to dictate • Double-tap or right-click for details • Drag anywhere'
               }
               style={
                 isChemistryActive && dragPos
@@ -1345,7 +1384,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
           <p className="text-xs text-[#4E5349] dark:text-[#A8AEA2] text-center">
             {isChemistryActive ? (
               <>
-                Tap to dictate · Drag anywhere ·{' '}
+                Tap to dictate · Double-tap for details · Drag anywhere ·{' '}
                 <button
                   type="button"
                   onClick={() => setShowStatsPopover((prev) => !prev)}

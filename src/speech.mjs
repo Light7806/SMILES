@@ -1,8 +1,10 @@
-export function speechErrorMessage(code) {
+export function speechErrorMessage(code, { mobile = false } = {}) {
   const messages = {
     network: 'The browser could not connect to its speech service (network). Microphone permission alone cannot fix this. Open this page in Google Chrome and try there. Gemini is a separate service.',
-    'not-allowed': 'Microphone access was blocked. Allow microphone access in your browser and Windows settings, then try again.',
-    'service-not-allowed': 'This browser cannot use its speech service. Open this page in Google Chrome and try there.',
+    'not-allowed': mobile
+      ? 'Microphone permission was not granted or is blocked for this site. Tap the lock or settings icon in your browser address bar, allow Microphone, and try again.'
+      : 'Microphone access was blocked. Allow microphone access in your browser and system settings, then try again.',
+    'service-not-allowed': 'This browser cannot use its built-in speech service. Open this page in Google Chrome and try there.',
     'audio-capture': 'The browser could not use your microphone. Check that a microphone is connected and selected.',
     'no-speech': 'No speech was detected. Check your microphone input and try again.',
     'language-not-supported': 'This browser does not support the selected speech language (en-IN). Try Google Chrome.',
@@ -12,7 +14,7 @@ export function speechErrorMessage(code) {
 }
 
 // One active session, no automatic retries after permission/network failures.
-export function createSpeechSession({Recognition, onState, onMessage, onTranscript, onComplete, onUnavailable, continuous = true, stopTimeoutMs = 900}) {
+export function createSpeechSession({Recognition, onState, onMessage, onTranscript, onComplete, onUnavailable, onPermissionBlocked, continuous = true, stopTimeoutMs = 900, mobile = false}) {
   const recognition = new Recognition();
   recognition.lang = 'en-IN';
   recognition.interimResults = true;
@@ -67,6 +69,11 @@ export function createSpeechSession({Recognition, onState, onMessage, onTranscri
   recognition.onerror = event => {
     if (ended) return;
     clearTimeout(stopTimer);
+    if (onPermissionBlocked && !stopping && !receivedResult && ['not-allowed', 'service-not-allowed'].includes(event.error)) {
+      ended = true;
+      onPermissionBlocked(event.error);
+      return;
+    }
     if (onUnavailable && !stopping && !receivedResult && ['network', 'service-not-allowed', 'language-not-supported'].includes(event.error)) {
       ended = true;
       onUnavailable();
@@ -74,7 +81,7 @@ export function createSpeechSession({Recognition, onState, onMessage, onTranscri
     }
     failed = true;
     onState('idle');
-    onMessage(speechErrorMessage(event.error));
+    onMessage(speechErrorMessage(event.error, { mobile }));
   };
   recognition.onend = finish;
   return {

@@ -13,12 +13,12 @@
     "desktop:package": "python scripts/prepare-speech-model.py && npm run desktop:build && electron-builder --win nsis --x64 --config desktop/builder.json"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "dotenv": "^16.4.7",
     "express": "^5.1.0",
     "lucide-react": "^0.468.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "vosk-browser": "0.0.8",
     "ws": "^8.23.1"
   },
   "devDependencies": {

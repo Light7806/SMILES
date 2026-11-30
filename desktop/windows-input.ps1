@@ -26,7 +26,10 @@ public class SmilesInput {
   if(!IsWindow(h)||actual!=pid)throw new Exception("The original window was closed. Use Copy instead.");
   long[] current=Snapshot();
   if(current[0]!=hwnd&&current[1]!=owner)throw new Exception("You switched applications. Use Copy to choose where the text goes.");
-  if(current[0]!=hwnd){SetForegroundWindow(h);Thread.Sleep(180);}
+  if(current[0]!=hwnd){
+   SetForegroundWindow(h);
+   for(int wait=0;wait<10&&GetForegroundWindow()!=h;wait++)Thread.Sleep(25);
+  }
   current=Snapshot();
   if(current[0]!=hwnd||(focus!=0&&current[2]!=focus))throw new Exception("The original text field could not be focused. Use Copy instead.");
   foreach(int key in new int[]{16,17,18,91,92})if(GetAsyncKeyState(key)<0)throw new Exception("Release modifier keys and use Copy instead.");
