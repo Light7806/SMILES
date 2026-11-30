@@ -6,6 +6,7 @@ import { HowItWorks } from './components/HowItWorks.tsx';
 import { Navbar } from './components/Navbar.tsx';
 import { Playground, type PlaygroundHandle } from './components/Playground.tsx';
 import { UseCases } from './components/UseCases.tsx';
+import { WhySmiles } from './components/WhySmiles.tsx';
 
 export default function App() {
   const [isDark, setIsDark] = useState(() => {
@@ -65,6 +66,7 @@ export default function App() {
           editorRef={playgroundEditorRef}
           controllerRef={playgroundControllerRef}
         />
+        <WhySmiles />
         <HowItWorks />
         <DesktopShowcase />
         <UseCases />

@@ -42,12 +42,6 @@ interface PlaygroundProps {
   controllerRef?: React.Ref<PlaygroundHandle>;
 }
 
-interface SubjectPreviewExample {
-  id: string;
-  spoken: string;
-  preview: React.ReactNode;
-}
-
 interface SubjectConfig {
   id: SubjectId;
   label: string;
@@ -61,7 +55,6 @@ interface SubjectConfig {
     headline: string;
     description: string;
     chips: React.ReactNode[];
-    examples: SubjectPreviewExample[];
   };
 }
 
@@ -95,28 +88,6 @@ const SUBJECTS: SubjectConfig[] = [
         'λ = h / p',
         '∇ · E = ρ / ε₀',
       ],
-      examples: [
-        {
-          id: 'newton-second',
-          spoken: 'Force equals mass times acceleration as an equation.',
-          preview: 'F = ma',
-        },
-        {
-          id: 'kinetic-energy',
-          spoken: 'Kinetic energy equals half m v squared as an equation.',
-          preview: 'K = ½mv²',
-        },
-        {
-          id: 'mass-energy',
-          spoken: 'E equals m c squared as a formula.',
-          preview: 'E = mc²',
-        },
-        {
-          id: 'de-broglie',
-          spoken: 'Lambda equals h over p as an equation.',
-          preview: 'λ = h / p',
-        },
-      ],
     },
   },
   {
@@ -141,34 +112,6 @@ const SUBJECTS: SubjectConfig[] = [
           <sup>2</sup>
         </>,
         '∂f / ∂x',
-      ],
-      examples: [
-        {
-          id: 'integral',
-          spoken: 'Integral of x squared dx as an expression.',
-          preview: '∫ x² dx = x³ / 3 + C',
-        },
-        {
-          id: 'limit',
-          spoken: 'Limit as x approaches zero of sine x over x equals one.',
-          preview: 'lim (x → 0) sin(x) / x = 1',
-        },
-        {
-          id: 'quadratic',
-          spoken: 'Quadratic formula for x as an equation.',
-          preview: 'x = (−b ± √(b² − 4ac)) / 2a',
-        },
-        {
-          id: 'summation',
-          spoken: 'Sum from i equals 1 to n of x sub i squared.',
-          preview: (
-            <>
-              ∑<sub>i=1</sub>
-              <sup>n</sup> x<sub>i</sub>
-              <sup>2</sup>
-            </>
-          ),
-        },
       ],
     },
   },
@@ -195,36 +138,6 @@ const SUBJECTS: SubjectConfig[] = [
         </>,
         '5′-ATG-3′ / 3′-TAC-5′',
       ],
-      examples: [
-        {
-          id: 'photosynthesis',
-          spoken: 'Photosynthesis overall reaction as an equation.',
-          preview: '6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂',
-        },
-        {
-          id: 'atp-hydrolysis',
-          spoken: 'ATP plus water gives ADP plus inorganic phosphate.',
-          preview: (
-            <>
-              ATP + H<sub>2</sub>O → ADP + P<sub>i</sub>
-            </>
-          ),
-        },
-        {
-          id: 'michaelis-menten',
-          spoken: 'Michaelis Menten reaction velocity equation.',
-          preview: (
-            <>
-              v = V<sub>max</sub>[S] / (K<sub>m</sub> + [S])
-            </>
-          ),
-        },
-        {
-          id: 'dna-strand',
-          spoken: 'Complementary DNA strand 5 prime A T G 3 prime.',
-          preview: '5′-ATG-3′ / 3′-TAC-5′',
-        },
-      ],
     },
   },
 ];
@@ -235,29 +148,6 @@ const SUBJECT_BY_ID: Record<SubjectId, SubjectConfig> = {
   mathematics: SUBJECTS[2],
   biology: SUBJECTS[3],
 };
-
-const EXAMPLE_PROMPTS = [
-  {
-    id: 'glucose',
-    spoken: 'Glucose as a formula.',
-    preview: 'C₆H₁₂O₆',
-  },
-  {
-    id: 'calcium-hydroxide',
-    spoken: 'Calcium hydroxide as a formula.',
-    preview: 'Ca(OH)₂',
-  },
-  {
-    id: 'calcium-equation',
-    spoken: 'Calcium oxide plus water equals calcium hydroxide as an equation.',
-    preview: 'CaO + H₂O = Ca(OH)₂',
-  },
-  {
-    id: 'mixed-paragraph',
-    spoken: 'Today I learnt about sulfuric acid and sulfuric acid as a formula.',
-    preview: 'Today I learnt about sulfuric acid and H₂SO₄.',
-  },
-];
 
 function formatTextWithSubscriptsForPrint(text: string): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
@@ -1469,75 +1359,6 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
             )}
           </p>
         </div>
-
-        {/* Section 6: Example Prompts ("Try saying...") */}
-        <Reveal className="pt-4 space-y-4 print:hidden">
-          {isChemistryActive ? (
-            <>
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="text-sm font-semibold tracking-tight text-[#20231E] dark:text-[#F2F0E8]">
-                  Not sure what to say? Try these.
-                </h3>
-                <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#4E5349] dark:text-[#A8AEA2]">
-                  Try saying… or type directly above
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {EXAMPLE_PROMPTS.map((example) => (
-                  <button
-                    key={example.id}
-                    type="button"
-                    onClick={() => void runInterpretation(example.spoken, 'load-example')}
-                    className="smiles-btn-lift group text-left bg-white hover:bg-[#F7F6F0] dark:bg-[#1A1D18] dark:hover:bg-[#222620] rounded-2xl border border-[#20231E]/15 hover:border-[#20231E]/35 dark:border-[#F2F0E8]/12 dark:hover:border-[#D7ED9A]/45 px-4 py-3.5 space-y-1.5"
-                  >
-                    <p className="text-sm text-[#20231E] dark:text-[#F2F0E8] font-medium leading-snug">
-                      &ldquo;{example.spoken}&rdquo;
-                    </p>
-                    <p className="text-xs text-[#4E5349] dark:text-[#A8AEA2] flex items-center gap-1.5">
-                      <span className="text-[#20231E]/45 dark:text-[#A8AEA2]">→</span>
-                      <span className="smiles-math-output text-sm text-[#20231E] bg-[#D7ED9A]/55 dark:bg-[#D7ED9A] dark:text-[#121411] px-1.5 py-0.5 rounded">
-                        {example.preview}
-                      </span>
-                    </p>
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="text-sm font-semibold tracking-tight text-[#20231E] dark:text-[#F2F0E8]">
-                  Planned voice examples for {currentSubject.label}.
-                </h3>
-                <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#4E5349] dark:text-[#A8AEA2]">
-                  Sample prompts
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {currentSubject.comingSoon?.examples.map((example) => (
-                  <div
-                    key={example.id}
-                    className="text-left bg-white/85 dark:bg-[#1A1D18]/90 rounded-2xl border border-[#20231E]/12 dark:border-[#F2F0E8]/12 px-4 py-3.5 space-y-1.5"
-                  >
-                    <p className="text-sm text-[#20231E] dark:text-[#F2F0E8] font-medium leading-snug">
-                      &ldquo;{example.spoken}&rdquo;
-                    </p>
-                    <p className="text-xs text-[#4E5349] dark:text-[#A8AEA2] flex items-center gap-1.5">
-                      <span className="text-[#20231E]/45 dark:text-[#A8AEA2]">→</span>
-                      <span
-                        className={`smiles-math-output text-sm text-[#20231E] px-1.5 py-0.5 rounded ${currentSubject.highlightClass}`}
-                      >
-                        {example.preview}
-                      </span>
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-        </Reveal>
       </div>
 
       {/* Minimal Export PDF Preview Modal */}
