@@ -13,11 +13,17 @@ function Widget(){
  const recorder=useRef<MediaRecorder|null>(null),busy=useRef(false),timer=useRef<any>(null),toggle=useRef(()=>{});
  const dragRef=useRef<{active:boolean;moved:boolean;startX:number;startY:number;pointerId:number}>({active:false,moved:false,startX:0,startY:0,pointerId:-1});
  const suppressClickRef=useRef(false);
+ const statusTimer=useRef<number|undefined>(undefined);
+ function showStatus(label:string,duration?:number){
+  window.clearTimeout(statusTimer.current);
+  bridge.status(label);
+  if(duration)statusTimer.current=window.setTimeout(()=>bridge.status(''),duration);
+ }
  useEffect(()=>bridge.onToggle(()=>toggle.current()),[]);
  async function start(){
   if(recorder.current?.state==='recording'){recorder.current.stop();return;}
   if(busy.current)return;
-  busy.current=true;setState('Connecting');setMessage('Checking speech service...');
+  busy.current=true;showStatus('');setState('Connecting');setMessage('Checking speech service...');
   let stream:MediaStream|undefined;
   try{
    await bridge.captureTarget();
@@ -26,24 +32,29 @@ function Widget(){
    stream=await navigator.mediaDevices.getUserMedia({audio:true});
    const r=new MediaRecorder(stream,{mimeType:'audio/webm'});recorder.current=r;const chunks:Blob[]=[];
    r.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
-   r.onerror=()=>{stream?.getTracks().forEach(t=>t.stop());clearTimeout(timer.current);busy.current=false;setState('Ready');setMessage('Recording failed. Please retry.');};
+   r.onerror=()=>{r.onstop=null;stream?.getTracks().forEach(t=>t.stop());clearTimeout(timer.current);busy.current=false;showStatus('Try again',2000);setState('Ready');setMessage('Recording failed. Please retry.');};
    r.onstop=async()=>{
     clearTimeout(timer.current);stream?.getTracks().forEach(t=>t.stop());setState('Processing');
     try{
      const bytes=new Uint8Array(await new Blob(chunks,{type:'audio/webm'}).arrayBuffer());
+     if(!bytes.length){showStatus('Didn’t catch it',2000);setMessage('No speech captured.');return;}
+     showStatus('Transcribing');
      const base64Chunks:string[]=[];
      for(let i=0;i<bytes.length;i+=8192)base64Chunks.push(String.fromCharCode(...bytes.subarray(i,i+8192)));
      const reply=await bridge.request('/api/v1/speech/transcribe',{audio:btoa(base64Chunks.join('')),mimeType:'audio/webm'});
+     if(reply.status===422 || (reply.status===200 && !reply.data.transcript?.trim())){showStatus('Didn’t catch it',2000);setMessage('No speech captured.');return;}
      if(reply.status!==200)throw Error(reply.data.error||'Transcription failed');
+     showStatus('Formatting');
      setOutput(reply.data.transcript);
      const result=await engine.interpretText(reply.data.transcript, bridge.confirmCorrection);
      setOutput(result.outputText);
      if(result.clarifications.length){setMessage(result.statusNote+' Review and copy when ready.');}
      else {const placement=await bridge.insert(result.outputText);setMessage(placement.inserted?result.statusNote:placement.message);}
-    }catch(e:any){setMessage(e.message);}finally{busy.current=false;setState('Ready');}
+     showStatus('');
+    }catch(e:any){showStatus('Try again',2000);setMessage(e.message);}finally{busy.current=false;setState('Ready');}
    };
-   r.start();setState('Listening');setMessage('Say "as formula" for chemistry. Stops after 25 seconds.');timer.current=setTimeout(()=>{if(r.state==='recording')r.stop();},25000);
-  }catch(e:any){stream?.getTracks().forEach(t=>t.stop());busy.current=false;setState('Ready');setMessage(e.message);}
+   r.start();setState('Listening');showStatus('Listening',2000);setMessage('Say "as formula" for chemistry. Stops after 25 seconds.');timer.current=setTimeout(()=>{if(r.state==='recording')r.stop();},25000);
+  }catch(e:any){stream?.getTracks().forEach(t=>t.stop());busy.current=false;showStatus('Try again',2000);setState('Ready');setMessage(e.message);}
  }
  toggle.current=start;
  const listening = state === 'Listening';

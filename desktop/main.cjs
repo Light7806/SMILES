@@ -4,6 +4,8 @@ const path=require('node:path');
 const fs=require('node:fs');
 const defaultBackend = require('./backend.json').origin;
 let win,config,configPath,insertion,dragOrigin=null,topTimer=null;
+let quitting=false;
+app.on('before-quit',()=>{quitting=true;});
 function clampToDisplay(x,y){
   const displays=screen.getAllDisplays();
   const target=displays.find(d=>{const a=d.workArea;return x>=a.x&&x<=a.x+a.width-56&&y>=a.y&&y<=a.y+a.height-56;})||screen.getPrimaryDisplay();
@@ -36,15 +38,20 @@ app.whenReady().then(()=>{
   const startPos=Number.isFinite(config.x)&&Number.isFinite(config.y)
     ? clampToDisplay(config.x,config.y)
     : clampToDisplay(bounds.x+bounds.width-360,bounds.y+bounds.height-380);
-  win=new BrowserWindow({width:56,height:56,transparent:true,hasShadow:false,x:startPos.x,y:startPos.y,alwaysOnTop:true,frame:false,resizable:false,skipTaskbar:false,backgroundColor:'#00000000',icon:path.join(__dirname,'icon.ico'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true}});
+  win=new BrowserWindow({width:56,height:56,transparent:true,hasShadow:false,x:startPos.x,y:startPos.y,alwaysOnTop:true,frame:false,resizable:false,minimizable:false,skipTaskbar:true,backgroundColor:'#00000000',icon:path.join(__dirname,'icon.ico'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true}});
   const keepOnTop=()=>{
-    if(!win||win.isDestroyed()||!win.isVisible())return;
+    if(quitting||!win||win.isDestroyed())return;
+    if(win.isMinimized())win.restore();
+    if(!win.isVisible())win.showInactive();
     win.setAlwaysOnTop(true,'screen-saver',1);
+    win.moveTop();
   };
   win.setAlwaysOnTop(true,'screen-saver',1);
   win.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true});
   win.on('show',keepOnTop);
   win.on('blur',keepOnTop);
+  win.on('hide',()=>setImmediate(keepOnTop));
+  win.on('minimize',()=>setImmediate(keepOnTop));
   const clampExisting=()=>{
     if(!win||win.isDestroyed())return;
     const b=win.getBounds();
@@ -72,6 +79,37 @@ app.whenReady().then(()=>{
   });
   insertion=createInsertion({script:path.join(__dirname.replace('app.asar','app.asar.unpacked'),'windows-input.ps1')});
   function guard(event){if(!trusted(event.sender)||event.senderFrame!==win.webContents.mainFrame)throw Error('Untrusted request');}
+  let bubble, bubbleReady=false, label='';
+  const positionBubble=()=>{
+    if(!bubble || bubble.isDestroyed())return;
+    const badge=win.getBounds(), area=screen.getDisplayMatching(badge).workArea;
+    const x=Math.max(area.x,Math.min(badge.x-30,area.x+area.width-116));
+    bubble.setPosition(x,badge.y-area.y>=36 ? badge.y-33 : badge.y+badge.height+3);
+  };
+  win.on('move',positionBubble);
+  const paintBubble=async()=>{
+    const current=label;
+    if(!current || !bubbleReady || !bubble || bubble.isDestroyed())return;
+    await bubble.webContents.executeJavaScript('document.body.textContent='+JSON.stringify(current));
+    if(label===current && !quitting && !bubble.isDestroyed()){
+      positionBubble();
+      bubble.showInactive();
+    }
+  };
+  ipcMain.on('badge-status',(event,value)=>{
+    guard(event);
+    if(!['','Listening','Transcribing','Formatting',"Didn’t catch it",'Try again'].includes(value))return;
+    label=value;
+    if(!value){bubble?.hide();return;}
+    if(!bubble){
+      bubble=new BrowserWindow({parent:win,width:116,height:30,frame:false,transparent:true,show:false,focusable:false,skipTaskbar:true,resizable:false,hasShadow:false,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
+      bubble.setIgnoreMouseEvents(true);
+      bubble.setAlwaysOnTop(true,'screen-saver',1);
+      bubble.webContents.once('did-finish-load',()=>{bubbleReady=true;void paintBubble();});
+      const html='<meta charset="utf-8"><style>html{display:grid;place-items:center;height:100%}body{margin:0;border-radius:16px;padding:5px 12px;background:#20211f;color:white;font:600 13px "Segoe UI",sans-serif}</style><body></body>';
+      void bubble.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html));
+    }else{void paintBubble();}
+  });
   ipcMain.on('drag-start',event=>{
     guard(event);
     if(!win||win.isDestroyed())return;

@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('smilesDesktop', {
   captureTarget: () => ipcRenderer.invoke('capture-target'),
   insert: text => ipcRenderer.invoke('insert',text),
   menu: (text,status) => ipcRenderer.send('badge-menu',text,status),
+  status: label => ipcRenderer.send('badge-status',label),
   dragStart: () => ipcRenderer.send('drag-start'),
   dragMove: () => ipcRenderer.send('drag-move'),
   dragEnd: () => ipcRenderer.send('drag-end'),
