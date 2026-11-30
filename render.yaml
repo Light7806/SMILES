@@ -7,6 +7,8 @@ services:
     envVars:
       - key: GEMINI_API_KEY
         sync: false
+      - key: SMILES_INSTALLER_URL
+        value: https://github.com/Light7806/SMILES/releases/latest/download/SMILES-Setup.exe
       - key: GEMINI_MODEL
         value: gemini-2.5-flash
       - key: GEMINI_THINKING_BUDGET
