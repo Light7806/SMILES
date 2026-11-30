@@ -66,8 +66,8 @@ export default function App() {
           controllerRef={playgroundControllerRef}
         />
         <WhySmiles />
-        <DesktopShowcase />
         <UseCases />
+        <DesktopShowcase />
       </main>
       <Footer />
     </div>

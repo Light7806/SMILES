@@ -1,162 +1,120 @@
-import React from 'react';
-import {
-  BookOpen,
-  FileText,
-  FlaskConical,
-  GraduationCap,
-  MessageSquareText,
-  Microscope,
-} from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowRight, Mic, Sparkles } from 'lucide-react';
+import { usePrefersReducedMotion } from '../hooks/useScrollReveal.ts';
 import { Reveal } from './Reveal.tsx';
 
-interface UseCaseItem {
-  title: string;
-  description: string;
-  before: string;
-  afterParts: Array<{ text: string; highlight?: boolean }>;
-  icon: React.ComponentType<{ className?: string }>;
-}
-
-const USE_CASES: UseCaseItem[] = [
+const EXAMPLES = [
   {
-    title: 'Lecture notes',
-    description: 'Capture mixed prose and chemical formulas at speaking speed.',
     before: 'today we learnt about h two s o four and h two o',
-    afterParts: [
-      { text: 'Today we learnt about ' },
-      { text: 'H₂SO₄', highlight: true },
-      { text: ' and ' },
-      { text: 'H₂O', highlight: true },
-    ],
-    icon: BookOpen,
+    after: (
+      <>
+        Today we learnt about <mark>H₂SO₄</mark> and <mark>H₂O</mark>.
+      </>
+    ),
   },
   {
-    title: 'Chemistry assignments',
-    description: 'Dictate salts and nested polyatomic groups without shortcut fatigue.',
-    before: 'Al 2 SO 4 3 plus Ca OH twice',
-    afterParts: [
-      { text: 'Al₂(SO₄)₃', highlight: true },
-      { text: ' + ' },
-      { text: 'Ca(OH)₂', highlight: true },
-    ],
-    icon: FlaskConical,
-  },
-  {
-    title: 'Scientific reports',
-    description: 'Keep hydrated reagents and stoichiometric equations clean in lab write-ups.',
-    before: 'copper sulfate dot five h two o',
-    afterParts: [{ text: 'CuSO₄·5H₂O', highlight: true }],
-    icon: FileText,
-  },
-  {
-    title: 'Exam preparation',
-    description: 'Build fast revision sheets with balanced or dictated equations.',
-    before: 'CaO plus H2O equals Ca OH 2',
-    afterParts: [
-      { text: 'CaO', highlight: true },
-      { text: ' + ' },
-      { text: 'H₂O', highlight: true },
-      { text: ' = ' },
-      { text: 'Ca(OH)₂', highlight: true },
-    ],
-    icon: GraduationCap,
-  },
-  {
-    title: 'Research documentation',
-    description: 'Move seamlessly between voice notes and LaTeX-ready notation.',
-    before: 'K4 Fe CN 6 dot 3 H2O',
-    afterParts: [{ text: 'K₄[Fe(CN)₆]·3H₂O', highlight: true }],
-    icon: Microscope,
-  },
-  {
-    title: 'Online doubt explanations',
-    description: 'Write crystal-clear reactions quickly when helping students or peers.',
-    before: 'FeCl3 + NaOH gives Fe OH 3 + NaCl',
-    afterParts: [
-      { text: 'FeCl₃', highlight: true },
-      { text: ' + ' },
-      { text: 'NaOH', highlight: true },
-      { text: ' → ' },
-      { text: 'Fe(OH)₃', highlight: true },
-      { text: ' + ' },
-      { text: 'NaCl', highlight: true },
-    ],
-    icon: MessageSquareText,
+    before: 'al two s o four three reacts with calcium o h twice',
+    after: (
+      <>
+        <mark>Al₂(SO₄)₃</mark> reacts with <mark>Ca(OH)₂</mark>.
+      </>
+    ),
   },
 ];
 
 export function UseCases() {
+  const reducedMotion = usePrefersReducedMotion();
+  const [showClean, setShowClean] = useState(reducedMotion);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      setShowClean(true);
+      return;
+    }
+
+    const reveal = window.setTimeout(() => setShowClean(true), 700);
+    let cycleReveal: number | undefined;
+    const cycle = window.setInterval(() => {
+      setShowClean(false);
+      cycleReveal = window.setTimeout(() => setShowClean(true), 650);
+    }, 4600);
+
+    return () => {
+      window.clearTimeout(reveal);
+      if (cycleReveal !== undefined) window.clearTimeout(cycleReveal);
+      window.clearInterval(cycle);
+    };
+  }, [reducedMotion]);
+
   return (
     <section
       id="use-cases"
-      className="py-20 sm:py-28 px-5 sm:px-8 print:hidden"
+      className="py-20 sm:py-28 px-5 sm:px-8 bg-[#EEECE3] dark:bg-[#171A15] border-y border-[#20231E]/[0.08] dark:border-[#F2F0E8]/[0.08] print:hidden"
     >
-      <div className="max-w-6xl mx-auto space-y-12">
-        <Reveal className="max-w-2xl space-y-3">
+      <div className="max-w-6xl mx-auto space-y-10 sm:space-y-14">
+        <Reveal className="max-w-3xl space-y-3">
           <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#4E5349] dark:text-[#A8AEA2]">
-            Use cases • Before &amp; After
+            See the difference
           </p>
-          <h2 className="text-3xl sm:text-4xl font-semibold tracking-[-0.03em] text-[#20231E] dark:text-[#F2F0E8]">
-            Leave messy syntax behind across everyday scientific writing.
+          <h2 className="text-4xl sm:text-6xl font-semibold tracking-[-0.04em] leading-[0.98] text-[#20231E] dark:text-[#F2F0E8]">
+            Before and after SMILES.
           </h2>
         </Reveal>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {USE_CASES.map((item, idx) => {
-            const Icon = item.icon;
-            return (
-              <Reveal key={item.title} delayMs={(idx % 2) * 80}>
-                <div className="h-full bg-white dark:bg-[#1A1D18] rounded-3xl border border-[#20231E]/15 dark:border-[#F2F0E8]/12 p-6 sm:p-7 space-y-5 shadow-[0_10px_28px_-22px_rgba(32,35,30,0.14)] dark:shadow-[0_12px_32px_-22px_rgba(0,0,0,0.65)]">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="space-y-1">
-                      <h3 className="text-base font-semibold tracking-[-0.01em] text-[#20231E] dark:text-[#F2F0E8]">
-                        {item.title}
-                      </h3>
-                      <p className="text-sm text-[#4E5349] dark:text-[#A8AEA2] leading-relaxed">
-                        {item.description}
-                      </p>
-                    </div>
-                    <div className="w-9 h-9 rounded-xl bg-[#F7F6F0] border border-[#20231E]/10 text-[#20231E] dark:bg-[#131612] dark:border-[#F2F0E8]/15 dark:text-[#D7ED9A] flex items-center justify-center shrink-0">
-                      <Icon className="w-4 h-4 stroke-[1.8]" />
-                    </div>
-                  </div>
+        <Reveal delayMs={80}>
+          <div className="relative overflow-hidden rounded-[28px] sm:rounded-[36px] bg-[#FBFAF5] dark:bg-[#121411] border border-[#20231E]/20 dark:border-[#F2F0E8]/15 shadow-[0_24px_70px_-38px_rgba(32,35,30,0.45)] dark:shadow-[0_28px_75px_-35px_rgba(0,0,0,0.8)]">
+            <div className="flex items-center justify-between gap-4 px-5 sm:px-8 py-4 border-b border-[#20231E]/12 dark:border-[#F2F0E8]/12 bg-white/55 dark:bg-white/[0.025]">
+              <div className="flex items-center gap-2.5 text-[#20231E] dark:text-[#F2F0E8]">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#D7ED9A] text-[#20231E]">
+                  <Sparkles className="h-3.5 w-3.5" />
+                </span>
+                <span className="text-sm font-semibold tracking-[-0.01em]">A cleaner scientific note</span>
+              </div>
+              <span className="font-mono text-[10px] uppercase tracking-[0.13em] text-[#6F746A] dark:text-[#A8AEA2]">
+                Live formatting
+              </span>
+            </div>
 
-                  {/* Before vs After Comparison */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                    <div className="rounded-xl bg-[#FDF4F3] border border-[#B9382C]/20 dark:bg-[#2A1817] dark:border-[#F07167]/30 p-3 space-y-1">
-                      <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#B9382C] dark:text-[#F48A82]">
+            <div className="relative px-5 py-7 sm:px-10 sm:py-11">
+              <div aria-hidden="true" className="absolute left-9 sm:left-[4.5rem] top-0 bottom-0 w-px bg-[#D77468]/25 dark:bg-[#D77468]/20" />
+              <div aria-hidden="true" className="absolute inset-0 bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_51px,rgba(32,35,30,0.055)_52px)] dark:bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_51px,rgba(242,240,232,0.045)_52px)]" />
+
+              <div className="relative space-y-7 sm:space-y-9">
+                {EXAMPLES.map((example, index) => (
+                  <div
+                    key={example.before}
+                    className="grid grid-cols-1 lg:grid-cols-[minmax(0,0.82fr)_52px_minmax(0,1.18fr)] items-stretch gap-3 lg:gap-5"
+                  >
+                    <div className="rounded-2xl border border-[#B9382C]/16 bg-[#FFF8F6]/90 dark:bg-[#271817]/80 dark:border-[#F07167]/20 px-5 py-5 sm:px-6 sm:py-6">
+                      <div className="mb-3 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[#A2473E] dark:text-[#F48A82]">
+                        <Mic className="h-3.5 w-3.5" />
                         Generic dictation
                       </div>
-                      <p className="font-mono text-xs text-[#7A271A] dark:text-[#F9C6C2] line-through decoration-[#B9382C]/70 dark:decoration-[#F48A82]/70 break-words">
-                        {item.before}
+                      <p className="font-mono text-[15px] sm:text-[17px] leading-relaxed text-[#73342E] dark:text-[#F3BBB6]">
+                        “{example.before}”
                       </p>
                     </div>
 
-                    <div className="rounded-xl bg-[#F7F6F0] border border-[#20231E]/20 dark:bg-[#131612] dark:border-[#F2F0E8]/15 p-3 space-y-1">
-                      <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#4E5349] dark:text-[#A8AEA2]">
+                    <div className="flex items-center justify-center py-1 lg:py-0">
+                      <div className={`flex h-9 w-9 items-center justify-center rounded-full border border-[#20231E]/15 bg-[#D7ED9A] text-[#20231E] transition-all duration-500 ${showClean ? 'scale-100 opacity-100' : 'scale-75 opacity-35'}`}>
+                        <ArrowRight className="h-4 w-4 rotate-90 lg:rotate-0" />
+                      </div>
+                    </div>
+
+                    <div className={`rounded-2xl border border-[#20231E]/18 bg-white/95 dark:bg-[#1A1D18]/95 dark:border-[#F2F0E8]/14 px-5 py-5 sm:px-7 sm:py-6 transition-all duration-700 ${showClean ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-35'}`} style={{ transitionDelay: `${index * 130}ms` }}>
+                      <div className="mb-3 font-mono text-[10px] uppercase tracking-[0.12em] text-[#5E7F1C] dark:text-[#D7ED9A]">
                         With SMILES
                       </div>
-                      <p className="smiles-math-output text-[15px] text-[#20231E] dark:text-[#F2F0E8] leading-snug break-words">
-                        {item.afterParts.map((part, partIdx) =>
-                          part.highlight ? (
-                            <span
-                              key={partIdx}
-                              className="inline-block bg-[#D7ED9A] text-[#20231E] px-1.5 py-0.5 rounded font-medium"
-                            >
-                              {part.text}
-                            </span>
-                          ) : (
-                            <React.Fragment key={partIdx}>{part.text}</React.Fragment>
-                          )
-                        )}
+                      <p className="smiles-math-output text-[23px] sm:text-[30px] leading-snug tracking-[-0.025em] text-[#20231E] dark:text-[#F2F0E8] [&_mark]:inline-block [&_mark]:rounded-md [&_mark]:bg-[#D7ED9A] [&_mark]:px-1.5 [&_mark]:py-0.5 [&_mark]:font-medium [&_mark]:text-[#20231E]">
+                        {example.after}
                       </p>
                     </div>
                   </div>
-                </div>
-              </Reveal>
-            );
-          })}
-        </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </Reveal>
       </div>
     </section>
   );
