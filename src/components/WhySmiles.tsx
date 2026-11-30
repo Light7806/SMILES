@@ -28,7 +28,7 @@ const FLOATING_CARDS: FloatingUseCase[] = [
     image: googleImg,
     alt: 'Google search for Molar mass of H₂SO₄',
     desktopClass:
-      'top-2 lg:top-3 right-0 w-[270px] lg:w-[312px] rotate-2',
+      'top-2 lg:top-3 right-3 w-[270px] lg:w-[312px] rotate-2',
   },
   {
     id: 'notepad',
@@ -36,7 +36,7 @@ const FLOATING_CARDS: FloatingUseCase[] = [
     image: notepadImg,
     alt: 'Chemistry notes with inline formulas H₂SO₄, C₆H₁₂O₆, NaCl, and CaCO₃',
     desktopClass:
-      'bottom-3 lg:bottom-4 left-0 w-[225px] lg:w-[260px] rotate-[1.5deg]',
+      'bottom-3 lg:bottom-4 left-3 w-[270px] lg:w-[312px] rotate-[1.5deg]',
   },
   {
     id: 'question-paper',
@@ -44,7 +44,7 @@ const FLOATING_CARDS: FloatingUseCase[] = [
     image: questionPaperImg,
     alt: 'Word Question Paper with balanced reaction CaCO₃ + H₂SO₄ → CaSO₄ + CO₂ + H₂O',
     desktopClass:
-      'bottom-0 right-[10%] lg:right-[13%] w-[225px] lg:w-[260px] -rotate-[1.5deg]',
+      'bottom-0 right-[10%] lg:right-[13%] w-[270px] lg:w-[312px] -rotate-[1.5deg]',
   },
 ];
 

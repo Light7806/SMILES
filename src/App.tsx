@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { DesktopShowcase } from './components/DesktopShowcase.tsx';
 import { Footer } from './components/Footer.tsx';
 import { Hero } from './components/Hero.tsx';
-import { HowItWorks } from './components/HowItWorks.tsx';
 import { Navbar } from './components/Navbar.tsx';
 import { Playground, type PlaygroundHandle } from './components/Playground.tsx';
 import { UseCases } from './components/UseCases.tsx';
@@ -67,7 +66,6 @@ export default function App() {
           controllerRef={playgroundControllerRef}
         />
         <WhySmiles />
-        <HowItWorks />
         <DesktopShowcase />
         <UseCases />
       </main>
