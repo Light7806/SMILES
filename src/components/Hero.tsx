@@ -28,14 +28,8 @@ interface HeroExample {
   spokenTokens: SpokenToken[];
   outputPieces: OutputPiece[];
   isMixedProse?: boolean;
+  compactOutput?: boolean;
 }
-
-const FLOATING_CHIPS = [
-  { id: 'h2o', label: 'H₂O', cls: 'smiles-drift-1' },
-  { id: 'caco3', label: 'CaCO₃', cls: 'smiles-drift-2' },
-  { id: 'integral', label: '∫ x² dx', cls: 'smiles-drift-3' },
-  { id: 'gibbs', label: 'ΔG = ΔH − TΔS', cls: 'smiles-drift-4' },
-];
 
 
 const HERO_EXAMPLES: HeroExample[] = [
@@ -132,6 +126,65 @@ const HERO_EXAMPLES: HeroExample[] = [
         ],
       },
       { chars: [{ ch: '.' }] },
+    ],
+  },
+  {
+    id: 'raw-eq',
+    label: 'Exact notation',
+    compactOutput: true,
+    spokenTokens: [
+      { text: 'C U C L two', sourceId: 'cucl2' },
+      { text: ', plus ' },
+      { text: 'two N A O H', sourceId: '2naoh' },
+      { text: ', yields ' },
+      {
+        text: 'C U, open parenthesis O H close parenthesis two',
+        sourceId: 'cuoh2',
+      },
+      { text: ', plus ' },
+      { text: 'two N A C L', sourceId: '2nacl' },
+      { text: ', ' },
+      { text: 'as formula', isTrigger: true },
+      { text: '.' },
+    ],
+    outputPieces: [
+      {
+        targetId: 'cucl2',
+        highlight: true,
+        chars: [
+          { ch: 'C' },
+          { ch: 'u' },
+          { ch: 'C' },
+          { ch: 'l' },
+          { ch: '2', sub: true },
+        ],
+      },
+      { chars: [{ ch: ' ' }, { ch: '+' }, { ch: ' ' }] },
+      {
+        targetId: '2naoh',
+        highlight: true,
+        chars: [{ ch: '2' }, { ch: 'N' }, { ch: 'a' }, { ch: 'O' }, { ch: 'H' }],
+      },
+      { chars: [{ ch: ' ' }, { ch: '→' }, { ch: ' ' }] },
+      {
+        targetId: 'cuoh2',
+        highlight: true,
+        chars: [
+          { ch: 'C' },
+          { ch: 'u' },
+          { ch: '(' },
+          { ch: 'O' },
+          { ch: 'H' },
+          { ch: ')' },
+          { ch: '2', sub: true },
+        ],
+      },
+      { chars: [{ ch: ' ' }, { ch: '+' }, { ch: ' ' }] },
+      {
+        targetId: '2nacl',
+        highlight: true,
+        chars: [{ ch: '2' }, { ch: 'N' }, { ch: 'a' }, { ch: 'C' }, { ch: 'l' }],
+      },
     ],
   },
 ];
@@ -252,7 +305,7 @@ export function Hero({ onTrySmiles, onDownloadWindows }: HeroProps) {
 
     const speakMs = 1100;
     const totalWords = spokenWords.length;
-    const wordStepMs = Math.max(65, Math.floor(speakMs / Math.max(totalWords, 1)));
+    const wordStepMs = Math.max(34, Math.floor(speakMs / Math.max(totalWords, 1)));
     let currentWords = 1;
 
     const wordTimer = window.setInterval(() => {
@@ -291,9 +344,10 @@ export function Hero({ onTrySmiles, onDownloadWindows }: HeroProps) {
       }, charStep);
     }, speakMs + 2800);
 
+    const cycleMs = totalOutputChars > 28 ? 7200 : 6500;
     const nextTimer = window.setTimeout(() => {
       setActiveIndex((prev) => (prev + 1) % HERO_EXAMPLES.length);
-    }, 6500);
+    }, cycleMs);
 
     return () => {
       window.clearInterval(wordTimer);
@@ -393,7 +447,7 @@ export function Hero({ onTrySmiles, onDownloadWindows }: HeroProps) {
             </p>
           </div>
 
-          <div className="space-y-4">
+          <div>
             <div className="flex flex-wrap items-center gap-3.5">
               <button
                 type="button"
@@ -412,28 +466,6 @@ export function Hero({ onTrySmiles, onDownloadWindows }: HeroProps) {
                 <WindowsGlyph className="w-4 h-4" />
                 <span>Download for Windows</span>
               </button>
-
-              <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono text-[#4E5349]">
-                <kbd className="px-2 py-1 rounded-md bg-white border border-[#20231E]/20 text-[#20231E] font-medium shadow-sm">
-                  Ctrl + Space
-                </kbd>
-              </span>
-            </div>
-
-            <p className="text-xs sm:text-sm text-[#4E5349] font-medium">
-              Chemistry today. Calculus &amp; physics next.
-            </p>
-
-            {/* Floating Scientific Notation Chips */}
-            <div className="pt-2 flex flex-wrap items-center gap-2.5" aria-hidden="true">
-              {FLOATING_CHIPS.map((chip) => (
-                <span
-                  key={chip.id}
-                  className={`${chip.cls} smiles-math-output inline-flex items-center px-3 py-1 rounded-full bg-white/85 border border-[#20231E]/15 text-sm text-[#20231E] shadow-[0_6px_16px_-12px_rgba(32,35,30,0.2)]`}
-                >
-                  {chip.label}
-                </span>
-              ))}
             </div>
           </div>
         </div>
@@ -500,7 +532,7 @@ export function Hero({ onTrySmiles, onDownloadWindows }: HeroProps) {
             {/* Spoken transcript, processing stages and output */}
             <div className="relative pt-4 space-y-5">
               {/* Spoken Transcript Card */}
-              <div className="relative z-10 rounded-xl bg-[#F7F6F0] p-4 border border-[#20231E]/25 space-y-2.5 min-h-[118px]">
+              <div className="relative z-10 rounded-xl bg-[#F7F6F0] p-4 border border-[#20231E]/25 space-y-2.5 min-h-[138px] sm:min-h-[144px]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#4E5349]">
                     <Mic
@@ -674,7 +706,9 @@ export function Hero({ onTrySmiles, onDownloadWindows }: HeroProps) {
                   className={`relative smiles-math-output leading-snug tracking-[-0.015em] ${
                     activeExample.isMixedProse
                       ? 'text-[22px] sm:text-[25px]'
-                      : 'text-[30px] sm:text-[36px] font-medium'
+                      : activeExample.compactOutput
+                        ? 'text-[20px] sm:text-[22px] font-medium'
+                        : 'text-[30px] sm:text-[36px] font-medium'
                   }`}
                 >
                   {/* Sizing layer prevents layout shifts during typing */}
@@ -732,7 +766,7 @@ export function Hero({ onTrySmiles, onDownloadWindows }: HeroProps) {
                               key={pIdx}
                               className={
                                 piece.highlight
-                                  ? 'inline-block bg-[#D7ED9A] text-[#20231E] px-2 py-0.5 rounded-md border border-[#20231E]/25'
+                                  ? 'inline-block bg-[#D7ED9A] text-[#20231E] px-2 py-0.5 rounded-md'
                                   : undefined
                               }
                             >

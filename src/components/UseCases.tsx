@@ -9,57 +9,78 @@ import {
 } from 'lucide-react';
 import { Reveal } from './Reveal.tsx';
 
-const ROADMAP = [
-  { name: 'Chemistry', live: true },
-  { name: 'Calculus', live: false },
-  { name: 'Physics', live: false },
-  { name: 'Biology', live: false },
-];
+interface UseCaseItem {
+  title: string;
+  description: string;
+  before: string;
+  afterParts: Array<{ text: string; highlight?: boolean }>;
+  icon: React.ComponentType<{ className?: string }>;
+}
 
-const USE_CASES = [
+const USE_CASES: UseCaseItem[] = [
   {
     title: 'Lecture notes',
     description: 'Capture mixed prose and chemical formulas at speaking speed.',
-    before: 'today we learnt about H2 SO4 and H2O',
-    afterPrefix: 'Today we learnt about ',
-    afterFormula: 'H₂SO₄',
-    afterMid: ' and ',
-    afterFormula2: 'H₂O',
+    before: 'today we learnt about h two s o four and h two o',
+    afterParts: [
+      { text: 'Today we learnt about ' },
+      { text: 'H₂SO₄', highlight: true },
+      { text: ' and ' },
+      { text: 'H₂O', highlight: true },
+    ],
     icon: BookOpen,
   },
   {
     title: 'Chemistry assignments',
     description: 'Dictate salts and nested polyatomic groups without shortcut fatigue.',
     before: 'Al 2 SO 4 3 plus Ca OH twice',
-    afterFormula: 'Al₂(SO₄)₃ + Ca(OH)₂',
+    afterParts: [
+      { text: 'Al₂(SO₄)₃', highlight: true },
+      { text: ' + ' },
+      { text: 'Ca(OH)₂', highlight: true },
+    ],
     icon: FlaskConical,
   },
   {
     title: 'Scientific reports',
     description: 'Keep hydrated reagents and stoichiometric equations clean in lab write-ups.',
     before: 'copper sulfate dot five h two o',
-    afterFormula: 'CuSO₄·5H₂O',
+    afterParts: [{ text: 'CuSO₄·5H₂O', highlight: true }],
     icon: FileText,
   },
   {
     title: 'Exam preparation',
     description: 'Build fast revision sheets with balanced or dictated equations.',
     before: 'CaO plus H2O equals Ca OH 2',
-    afterFormula: 'CaO + H₂O = Ca(OH)₂',
+    afterParts: [
+      { text: 'CaO', highlight: true },
+      { text: ' + ' },
+      { text: 'H₂O', highlight: true },
+      { text: ' = ' },
+      { text: 'Ca(OH)₂', highlight: true },
+    ],
     icon: GraduationCap,
   },
   {
     title: 'Research documentation',
     description: 'Move seamlessly between voice notes and LaTeX-ready notation.',
     before: 'K4 Fe CN 6 dot 3 H2O',
-    afterFormula: 'K₄[Fe(CN)₆]·3H₂O',
+    afterParts: [{ text: 'K₄[Fe(CN)₆]·3H₂O', highlight: true }],
     icon: Microscope,
   },
   {
     title: 'Online doubt explanations',
     description: 'Write crystal-clear reactions quickly when helping students or peers.',
     before: 'FeCl3 + NaOH gives Fe OH 3 + NaCl',
-    afterFormula: 'FeCl₃ + NaOH → Fe(OH)₃ + NaCl',
+    afterParts: [
+      { text: 'FeCl₃', highlight: true },
+      { text: ' + ' },
+      { text: 'NaOH', highlight: true },
+      { text: ' → ' },
+      { text: 'Fe(OH)₃', highlight: true },
+      { text: ' + ' },
+      { text: 'NaCl', highlight: true },
+    ],
     icon: MessageSquareText,
   },
 ];
@@ -71,50 +92,6 @@ export function UseCases() {
       className="py-20 sm:py-28 px-5 sm:px-8 print:hidden"
     >
       <div className="max-w-6xl mx-auto space-y-12">
-        {/* Roadmap Strip */}
-        <Reveal>
-          <div className="rounded-2xl bg-white border border-[#20231E]/15 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#4E5349]">
-              Subject Roadmap
-            </span>
-            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-              {ROADMAP.map((item, idx) => (
-                <React.Fragment key={item.name}>
-                  <span
-                    className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium border ${
-                      item.live
-                        ? 'bg-[#D7ED9A] border-[#20231E]/40 text-[#20231E]'
-                        : 'bg-[#F7F6F0] border-[#20231E]/10 text-[#4E5349]'
-                    }`}
-                  >
-                    <span
-                      className={`w-2 h-2 rounded-full ${
-                        item.live
-                          ? 'bg-[#20231E]'
-                          : 'border border-[#4E5349]/60 bg-transparent'
-                      }`}
-                    />
-                    <span>{item.name}</span>
-                    {item.live && (
-                      <span className="font-mono text-[10px] uppercase tracking-wider">
-                        live
-                      </span>
-                    )}
-                  </span>
-                  {idx < ROADMAP.length - 1 && (
-                    <span
-                      aria-hidden="true"
-                      className="text-xs font-mono text-[#4E5349]/60"
-                    >
-                      →
-                    </span>
-                  )}
-                </React.Fragment>
-              ))}
-            </div>
-          </div>
-        </Reveal>
-
         <Reveal className="max-w-2xl space-y-3">
           <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#4E5349]">
             Use cases • Before &amp; After
@@ -160,15 +137,17 @@ export function UseCases() {
                         With SMILES
                       </div>
                       <p className="smiles-math-output text-[15px] text-[#20231E] leading-snug break-words">
-                        {item.afterPrefix && <span>{item.afterPrefix}</span>}
-                        <span className="bg-[#D7ED9A] px-1.5 py-0.5 rounded font-medium">
-                          {item.afterFormula}
-                        </span>
-                        {item.afterMid && <span>{item.afterMid}</span>}
-                        {item.afterFormula2 && (
-                          <span className="bg-[#D7ED9A] px-1.5 py-0.5 rounded font-medium">
-                            {item.afterFormula2}
-                          </span>
+                        {item.afterParts.map((part, partIdx) =>
+                          part.highlight ? (
+                            <span
+                              key={partIdx}
+                              className="inline-block bg-[#D7ED9A] px-1.5 py-0.5 rounded font-medium"
+                            >
+                              {part.text}
+                            </span>
+                          ) : (
+                            <React.Fragment key={partIdx}>{part.text}</React.Fragment>
+                          )
                         )}
                       </p>
                     </div>

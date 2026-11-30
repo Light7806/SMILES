@@ -60,11 +60,8 @@ export function HowItWorks() {
                   </div>
 
                   <div className="space-y-2.5">
-                    <div className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#4E5349]">
-                      Step {step.code}
-                    </div>
                     <h3 className="text-xl font-semibold tracking-[-0.015em] text-[#20231E]">
-                      {step.code} — {step.title}
+                      {step.title}
                     </h3>
                     <p className="text-sm sm:text-[15px] leading-relaxed text-[#4E5349]">
                       {step.description}

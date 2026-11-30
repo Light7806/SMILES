@@ -6,6 +6,7 @@ import {
   Copy,
   FileDown,
   Loader2,
+  Mic,
   Printer,
   RotateCcw,
   Sparkles,
@@ -1125,11 +1126,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                             : 'Basic local mode'}
                     </span>
                   ) : (
-                    <span
-                      className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold tracking-[0.06em] ${currentSubject.badgeClass}`}
-                    >
-                      Coming soon
-                    </span>
+                    <span>Coming soon</span>
                   )}
                 </div>
               </div>
@@ -1438,8 +1435,18 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                         : 'bg-[#D7ED9A] border-[#20231E]/[0.22]'
                 }`}
               >
-                {isChemistryActive && showProcessingPanel && (
+                {isChemistryActive && showProcessingPanel ? (
                   <Loader2 className="w-4 h-4 animate-spin text-[#20231E]" />
+                ) : (
+                  <Mic
+                    className={`w-4 h-4 ${
+                      !isChemistryActive
+                        ? 'text-[#20231E]/50'
+                        : isActiveListening
+                          ? 'text-white'
+                          : 'text-[#20231E]'
+                    }`}
+                  />
                 )}
               </span>
             </button>
@@ -1504,7 +1511,7 @@ export function Playground({ editorRef, controllerRef }: PlaygroundProps) {
                   Planned voice examples for {currentSubject.label}.
                 </h3>
                 <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#4E5349]">
-                  Coming soon
+                  Sample prompts
                 </span>
               </div>
 

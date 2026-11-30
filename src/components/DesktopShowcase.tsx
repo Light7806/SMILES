@@ -89,7 +89,7 @@ export function DesktopShowcase() {
                 <span>Windows 10 / 11 (x64)</span>
               </span>
               <span className="px-2.5 py-1 rounded-full bg-white/75 border border-[#20231E]/10">
-                v0.1.3 Windows installer
+                {downloadAvailable ? 'v0.1.5 Windows installer' : 'v0.1.5 • Preview coming soon'}
               </span>
             </div>
 
@@ -100,9 +100,6 @@ export function DesktopShowcase() {
             >
               <WindowsGlyph className="w-4 h-4" />
               <span>Download for Windows</span>
-              <span className="px-2 py-0.5 rounded-full bg-white/80 border border-[#20231E]/15 font-mono text-[10px] uppercase">
-                {downloadAvailable ? 'Download preview' : 'Not packaged'}
-              </span>
             </button>
 
             <a
@@ -115,12 +112,13 @@ export function DesktopShowcase() {
           </div>
         </div>
 
-        <p className="text-sm text-[#4E5349]">Local preview: keep the SMILES backend running on this computer. Other computers need a configured hosted backend URL. Click a text field before dictating. The Windows preview inserts text into the original application, with Copy as a fallback.</p>
+        <p className="text-sm text-[#4E5349]">
+          Click any text field, dictate your chemistry, and SMILES inserts formatted notation directly into your active app—with Copy as a fallback.
+        </p>
         {showDownloadNotice && (
           <div className="rounded-2xl bg-white border border-[#20231E] px-5 py-4 flex items-start justify-between gap-4 text-sm text-[#20231E]">
             <p className="leading-relaxed">
-              The Windows desktop assistant (v0.1 preview) is coming soon and is
-              not packaged for download yet. You can test the live scientific
+              The Windows desktop assistant (v0.1.5 preview) is not packaged for public download on this server yet. You can test the live scientific
               dictation engine right now in the{' '}
               <a
                 href="#playground"
@@ -187,7 +185,18 @@ export function DesktopShowcase() {
                   <span>{prefixText}</span>
                   {formulaTyped && (
                     <span className="smiles-math-output font-semibold bg-[#D7ED9A] px-1.5 py-0.5 rounded">
-                      {formulaTyped}
+                      {Array.from(formulaTyped).map((ch, idx) =>
+                        ch === '₂' || ch === '₄' ? (
+                          <sub
+                            key={idx}
+                            className="text-[0.65em] align-baseline relative top-[0.22em]"
+                          >
+                            {ch === '₂' ? '2' : '4'}
+                          </sub>
+                        ) : (
+                          <React.Fragment key={idx}>{ch}</React.Fragment>
+                        )
+                      )}
                     </span>
                   )}
                   <span>{suffixTyped}</span>

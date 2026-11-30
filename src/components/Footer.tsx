@@ -22,24 +22,18 @@ export function Footer() {
           </div>
 
           <div className="flex flex-wrap items-center gap-x-7 gap-y-3 text-sm text-[#4E5349]">
+            <a href="#how-it-works" className="hover:text-[#20231E] transition-colors">
+              How it works
+            </a>
+            <a href="#use-cases" className="hover:text-[#20231E] transition-colors">
+              Use cases
+            </a>
             <a href="#playground" className="hover:text-[#20231E] transition-colors">
               Playground
             </a>
             <a href="#download" className="hover:text-[#20231E] transition-colors">
               Download
             </a>
-            <span
-              className="text-[#4E5349]/80 cursor-default"
-              title="Public repository URL will be added at launch"
-            >
-              GitHub (Repository pending)
-            </span>
-            <span
-              className="text-[#4E5349]/80 cursor-default"
-              title="Contact email will be published once configured"
-            >
-              Contact (Coming soon)
-            </span>
             <button
               type="button"
               onClick={() => setShowPrivacy((prev) => !prev)}
@@ -78,7 +72,7 @@ export function Footer() {
             Speak Science. Not Syntax.
           </p>
           <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#4E5349]">
-            Chemistry live • Calculus, Physics &amp; Biology next
+            Voice-first scientific notation • Chemistry &amp; LaTeX
           </p>
         </div>
       </div>
