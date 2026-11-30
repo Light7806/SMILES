@@ -167,7 +167,7 @@ export function parseFormulaAtoms(formula) {
   return totals;
 }
 
-export function reviewReactionAtoms(reactants, products) {
+export function reviewReactionAtoms(reactants, products, reactantCoeffs = [], productCoeffs = []) {
   const composition = {};
   for (const formula of [...reactants, ...products]) {
     composition[formula] = parseFormulaAtoms(formula);
@@ -179,7 +179,16 @@ export function reviewReactionAtoms(reactants, products) {
   const right = new Set(products.flatMap(f => Object.keys(composition[f])));
   const missing = [...left].filter(el => !right.has(el)).sort();
   const extra = [...right].filter(el => !left.has(el)).sort();
-  if (!missing.length && !extra.length) return report;
+  if (!missing.length && !extra.length) {
+    if (reactantCoeffs.length || productCoeffs.length) {
+      const atomTotal = (atom, formulas, counts) => formulas.reduce((sum, formula, i) =>
+        sum + (composition[formula][atom] || 0) * (counts[i] ?? 1), 0);
+      if ([...left].some(atom => atomTotal(atom, reactants, reactantCoeffs) !== atomTotal(atom, products, productCoeffs))) {
+        report.message = 'Atom counts differ. Check the numbers you dictated.';
+      }
+    }
+    return report;
+  }
 
   const notes = [];
   if (missing.length) notes.push(`${missing.join(', ')} appears only on the left.`);

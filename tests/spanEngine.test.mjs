@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { reviewReactionAtoms } from '../server/chemistry.mjs';
 import {readExactNotation, resolveLocalChemistry} from '../server/exact-notation.mjs';
 import {
   applySpanReplacements,
@@ -13,6 +14,42 @@ import {
   formatFormulaUnicode,
   unicodeDocumentToLatex,
 } from '../src/lib/chemFormat.ts';
+
+test('spoken correction replaces just the restarted term in an equation', () => {
+  const phrase = 'Calcium carbonate yields Calcium oxide plus calcium I mean carbon dioxide as an equation';
+  const [span] = extractMarkedSpans('My notes. ' + phrase);
+  assert.equal(span.original, phrase);
+  const result = resolveLocalChemistry(span.queryText);
+  assert.deepEqual(result.reactants, ['CaCO3']);
+  assert.deepEqual(result.products, ['CaO', 'CO2']);
+  assert.deepEqual(extractMarkedSpans('Calcium, I mean carbon dioxide.'), []);
+});
+
+test('reported playground transcripts convert locally and preserve the first mention of a salt', () => {
+  for (const [text, expected] of [
+    ['2 sodium plus chlorine yields to sodium chloride as an equation', '2Na + Cl₂ → 2NaCl'],
+    ['Magnesium carbonate yields magnesium oxide plus calcium I mean carbon dioxide as an equation', 'MgCO₃ → MgO + CO₂'],
+    ...['. ', ' '].map(gap => [
+      'We studied copper sulfate' + gap + 'Copper sulfate pentahydrate as a formula was the example.',
+      'We studied copper sulfate' + gap + 'CuSO₄·5H₂O was the example.',
+    ]),
+  ]) {
+    const [span] = extractMarkedSpans(text);
+    const parsed = resolveLocalChemistry(span.queryText);
+    assert.ok(parsed, span.queryText);
+    const replacement = formatExpressionUnicode({...parsed, kind: parsed.products.length ? 'equation' : 'formula',
+      operator: detectOperatorPreference(span.queryText, parsed.arrow)});
+    assert.equal(applySpanReplacements(text, [{...span, replacement}]), expected);
+  }
+});
+
+test('magnesium dictation preserves the product coefficient and flags a mismatched reading', () => {
+  const [span] = extractMarkedSpans('Two M G plus O two equals two M G O as an equation');
+  const result = resolveLocalChemistry(span.queryText);
+  assert.equal(formatExpressionUnicode({...result, kind: 'equation', operator: 'equals'}), '2Mg + O₂ = 2MgO');
+  assert.equal(reviewReactionAtoms(result.reactants, result.products, result.reactantCoeffs, result.productCoeffs).message, undefined);
+  assert.match(reviewReactionAtoms(['Mg','O'], ['MgO'], [2,4], [1]).message, /counts differ/);
+});
 
 test('spoken group descriptions, coefficients and nested letters survive paragraph conversion', () => {
   for (const [speech, expected] of [

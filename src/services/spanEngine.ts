@@ -1,5 +1,5 @@
 import type { MarkedSpan, SpanReplacement } from '../types/smiles.ts';
-import { resolveGroupDescription } from '../../server/exact-notation.mjs';
+import { maskEquationRestarts, resolveCompoundByName, resolveGroupDescription } from '../../server/exact-notation.mjs';
 
 const MARKER_REGEX = /\bas\s+(?:a\s+|an\s+)?(formula|equation)\b|(?:का|की|का\s+केमिकल)\s+(फ़ॉर्मूला|फॉर्मूला|फार्मूला|सूत्र|समीकरण)(?:\s+(?:लिखो|लिखें|लिखिए))?|\b(?:ka|ki)\s+(formula|equation)\b/gi;
 
@@ -216,6 +216,12 @@ function findFormulaSpanStart(
   const lowerTrimmed = trimmedRight.toLowerCase();
 
   if (requestedKind === 'formula') {
+    // A recognizer can drop the pause between a salt name and its hydrate.
+    // Keep the first mention as prose when only the repeated name is marked.
+    const repeated = /\b([a-z]+(?:\s+[a-z]+){0,3})\s+(\1\s+[a-z]+hydrate)\s*$/i.exec(trimmedRight);
+    if (repeated && resolveCompoundByName(repeated[2])?.includes('·')) {
+      return clauseStart + trimmedRight.lastIndexOf(repeated[2]);
+    }
     const description = /\b\w+\s+with\s+\w+\s+[a-z ]+?\s+groups?\s*,?$/i.exec(trimmedRight);
     if (description && resolveGroupDescription(description[0].replace(/,$/, '').trim())) {
       return clauseStart + description.index;
@@ -327,15 +333,20 @@ export function extractMarkedSpans(input: string): MarkedSpan[] {
     const requestedKind = /^(?:equation|समीकरण)$/i.test(match[1] || match[2] || match[3]) ? 'equation' : 'formula';
 
     const clauseStart = findClauseStart(input, prevEnd, markerStart);
-    const spanStart = findFormulaSpanStart(
-      input,
-      clauseStart,
-      markerStart,
-      EQUATION_OPERATOR_REGEX.test(input.slice(clauseStart, markerStart))
+    const clause = input.slice(clauseStart, markerStart);
+    const corrected = maskEquationRestarts(clause);
+    const correctedStart = findFormulaSpanStart(
+      corrected,
+      0,
+      corrected.length,
+      EQUATION_OPERATOR_REGEX.test(corrected)
         ? 'equation'
         : requestedKind
     );
-    const body = input.slice(spanStart, markerStart).trim();
+    const body = corrected.slice(correctedStart).trim();
+    const startsWithRestart = corrected.slice(0, correctedStart).trim() === '' &&
+      clause.slice(0, correctedStart).trim() !== '';
+    const spanStart = clauseStart + (startsWithRestart ? 0 : correctedStart);
 
     if (!body) {
       prevEnd = markerEnd;

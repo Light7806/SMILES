@@ -1,5 +1,5 @@
 import {COMPOUND_NAMES} from './compound-names.mjs';
-import {conversionTrigger, validateInterpretation, validateFormula, normalizeFormulaCase} from './chemistry.mjs';
+import {conversionTrigger, validateInterpretation, validateFormula, normalizeFormulaCase, parseFormulaAtoms} from './chemistry.mjs';
 
 const names = new Map();
 const knownFormulas = new Map();
@@ -28,6 +28,11 @@ for (const [formula, description] of Object.entries(COMPOUND_NAMES)) {
 }
 names.set('glucose', 'C6H12O6');
 names.set('sucrose', 'C12H22O11');
+names.set('copper sulfate', 'CuSO4');
+for (const [name, formula] of Object.entries({sodium: 'Na', potassium: 'K', magnesium: 'Mg', calcium: 'Ca', aluminium: 'Al', chlorine: 'Cl2', oxygen: 'O2', nitrogen: 'N2', hydrogen: 'H2'})) {
+  names.set(name, formula);
+}
+const hydrateCounts = ['mono','di','tri','tetra','penta','hexa','hepta','octa','nona','deca'];
 
 // Systematic ionic nomenclature for unambiguous fixed-valence and explicitly
 // oxidation-stated inorganic compounds (e.g. "sodium sulfide" -> Na2S, "zinc sulfide" -> ZnS).
@@ -132,6 +137,12 @@ export function resolveCompoundByName(rawName) {
   if (!key) return null;
   const known = names.get(key);
   if (known) return known;
+  const hydrate = /^(.+) ([a-z]+)hydrate$/.exec(key);
+  if (hydrate) {
+    const count = hydrateCounts.indexOf(hydrate[2]) + 1;
+    const base = count && resolveCompoundByName(hydrate[1]);
+    if (base && !base.includes('·')) return base + '·' + (count === 1 ? '' : count) + 'H2O';
+  }
   const description = resolveGroupDescription(key);
   if (description) return description;
 
@@ -191,9 +202,42 @@ function normalizeSpeciesToken(part, allowCompoundNames) {
   return (coeff ? coeff + ' ' : '') + normalized;
 }
 
+// Blank out a restarted term while retaining offsets into the original dictation.
+export function maskEquationRestarts(text) {
+  if (!/\bi\s+mean\b/i.test(text)) return text;
+  const connector = /(\b(?:plus|yields?|gives?|equals?(?:\s+to)?|arrow)\b|[+=→⇌])/ig;
+  return text.split(connector).map((term, index) => {
+    if (index % 2) return term;
+    const restart = /^(\s*[^,;.!?]+?\s*,?\s*\bi\s+mean\b\s*,?\s*)(?=[a-z0-9])/i.exec(term);
+    if (!restart) return term;
+    const discarded = restart[1].split(/\bi\s+mean\b/i)[0].trim().replace(/,$/, '').trim();
+    const name = normalizeLookupName(discarded);
+    if (!resolveCompoundByName(name) && !CATIONS.has(name) && !ANIONS.has(name)) {
+      try { validateFormula(discarded); } catch { return term; }
+    }
+    return ' '.repeat(restart[1].length) + term.slice(restart[1].length);
+  }).join('');
+}
+
 function parseNotationInternal(text, allowFormulaCompoundNames = false) {
   if (!conversionTrigger.test(text)) return null;
   let body = text.replace(conversionTrigger, '').trim().replace(/[.!?]$/, '').trim();
+  body = maskEquationRestarts(body);
+  // "Yields to" can be a misheard coefficient. Accept that reading only
+  // when the dictated reactants supply precisely the atoms in those products.
+  if (/\b(?:yields?|gives?)\s+to\s+/i.test(body)) {
+    const candidate = parseNotationInternal(body.replace(/\b(yields?|gives?)\s+to\s+/gi, '$1 2 ') + ' as equation', allowFormulaCompoundNames);
+    if (!candidate?.products?.length) return null;
+    const atoms = new Map();
+    for (const [side, counts, sign] of [[candidate.reactants, candidate.reactantCoeffs, 1], [candidate.products, candidate.productCoeffs, -1]]) {
+      side.forEach((formula, i) => {
+        for (const [element, n] of Object.entries(parseFormulaAtoms(formula))) {
+          atoms.set(element, (atoms.get(element) || 0) + sign * n * (counts?.[i] ?? 1));
+        }
+      });
+    }
+    return [...atoms.values()].every(n => n === 0) ? candidate : null;
+  }
   body = body.replace(/[₀-₉]/g, ch => SUB_DIGITS[ch]);
   const numbers = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen','twenty'];
   body = body.replace(/\b(?:open|left)\s+square\s+brackets?\b/gi, '[')

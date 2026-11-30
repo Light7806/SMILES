@@ -72,7 +72,7 @@ export function createApp({apiKey = '', model = 'gemini-2.5-flash', fetchImpl = 
       return res.status(400).json({error:'Unsupported chemistry notation.'});
     }
     try {
-      const result = reviewReactionAtoms(expression.reactants, expression.products);
+      const result = reviewReactionAtoms(expression.reactants, expression.products, expression.reactantCoeffs, expression.productCoeffs);
       res.json(result);
     } catch {
       res.status(503).json({error:'Atom check unavailable.'});

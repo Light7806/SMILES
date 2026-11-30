@@ -235,7 +235,7 @@ export function createSmilesEngine(request: typeof fetch = fetch): Interpretatio
         // Equation reviews compare the two sides deterministically in-memory (<0.1 ms).
         if (structured.products.length > 0) {
           try {
-            const report = reviewReactionAtoms(structured.reactants, structured.products) as {
+            const report = reviewReactionAtoms(structured.reactants, structured.products, structured.reactantCoeffs, structured.productCoeffs) as {
               message?: string;
               suggestion?: { index: number; from: string; to: string };
             };
