@@ -1,6 +1,7 @@
 {
   "appId": "in.smiles.dictation",
   "productName": "SMILES",
+  "extraResources": [{"from":"release/model-en-us-0.15.tar.gz","to":"model-en-us-0.15.tar.gz"},{"from":"desktop/Vosk-LICENSE.txt","to":"licenses/vosk-browser-LICENSE"}],
   "directories": {
     "output": "release"
   },

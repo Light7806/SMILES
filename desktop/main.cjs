@@ -1,7 +1,9 @@
 const {createInsertion}=require('./insertion.cjs');
-const {app,BrowserWindow,ipcMain,globalShortcut,dialog,clipboard,Menu,screen}=require('electron');
+const {app,BrowserWindow,ipcMain,globalShortcut,dialog,clipboard,Menu,screen,protocol,net}=require('electron');
 const path=require('node:path');
 const fs=require('node:fs');
+const {pathToFileURL}=require('node:url');
+protocol.registerSchemesAsPrivileged([{scheme:'smiles',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
 const defaultBackend = require('./backend.json').origin;
 let win,config,configPath,insertion,dragOrigin=null,topTimer=null;
 let quitting=false;
@@ -63,7 +65,23 @@ app.whenReady().then(()=>{
   screen.on('display-removed',clampExisting);
   topTimer=setInterval(keepOnTop,2000);
   topTimer.unref();
-  win.loadFile(path.join(__dirname,'../desktop-dist/index.html'));
+  const uiRoot=path.resolve(__dirname,'../desktop-dist');
+  protocol.handle('smiles',async request=>{
+    const url=new URL(request.url);
+    if(url.host!=='desktop' || request.method!=='GET')return new Response(null,{status:404});
+    let file;
+    if(url.pathname==='/model-en-us-0.15.tar.gz'){
+      const assets=app.isPackaged ? process.resourcesPath : path.resolve(__dirname,'../release');
+      file=path.join(assets,'model-en-us-0.15.tar.gz');
+    }else{
+      if(!/^\/(?:index\.html|assets\/[\w.-]+)$/.test(url.pathname))return new Response(null,{status:404});
+      file=path.join(uiRoot,url.pathname.slice(1));
+    }
+    const res=await net.fetch(pathToFileURL(file).href);
+    if(url.pathname==='/assets/speech-worker.js')res.headers.set('Content-Security-Policy', "default-src 'none'; script-src 'unsafe-eval'; connect-src 'self' data:;");
+    return res;
+  });
+  win.loadURL('smiles://desktop/index.html');
   const trusted=contents=>contents===win.webContents;
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   win.webContents.on('will-navigate',event=>event.preventDefault());
@@ -71,7 +89,7 @@ app.whenReady().then(()=>{
   win.webContents.session.setPermissionRequestHandler(async(contents,permission,callback,details)=>{
     if(!trusted(contents)||permission!=='media'||details.mediaTypes?.includes('video')) return callback(false);
     if(!config.microphone){
-      const result=await dialog.showMessageBox(win,{type:'question',buttons:['Allow microphone','Not now'],defaultId:0,cancelId:1,message:'Allow SMILES to record when you press the microphone?',detail:'Audio is sent to your configured SMILES backend for transcription. Recording stops when you press Stop or after 25 seconds. Nothing is recorded while idle.'});
+      const result=await dialog.showMessageBox(win,{type:'question',buttons:['Allow microphone','Not now'],defaultId:0,cancelId:1,message:'Allow SMILES to record when you press the microphone?',detail:'Speech uses browser recognition when available, with an offline backup. Marked chemistry phrases may use the SMILES service. Recording stops when you press Stop or after 25 seconds. Nothing is recorded while idle.'});
       config.microphone=result.response===0;
       fs.writeFileSync(configPath,JSON.stringify(config));
     }

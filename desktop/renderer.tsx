@@ -1,6 +1,9 @@
 import React,{useState,useEffect,useRef} from 'react';
 import {createRoot} from 'react-dom/client';
 import {createSmilesEngine} from '../src/services/engineAdapter';
+import { prepareSpeech } from './local-speech';
+import { startDesktopSpeech } from './live-speech';
+import { extractMarkedSpans } from '../src/services/spanEngine';
 import './style.css';
 const bridge=(window as any).smilesDesktop;
 const engine=createSmilesEngine((async(path:any,init:any)=>{const r=await bridge.request(path,init?.body?JSON.parse(init.body):undefined);return new Response(JSON.stringify(r.data),{status:r.status});}) as typeof fetch);
@@ -10,7 +13,7 @@ function Widget(){
  const [dragging,setDragging]=useState(false);
  const output=useRef('');
  const setOutput=(text:string)=>{output.current=text;};
- const recorder=useRef<MediaRecorder|null>(null),busy=useRef(false),timer=useRef<any>(null),toggle=useRef(()=>{});
+ const stopRecording=useRef<null|(()=>void)>(null),busy=useRef(false),timer=useRef<any>(null),toggle=useRef(()=>{});
  const dragRef=useRef<{active:boolean;moved:boolean;startX:number;startY:number;pointerId:number}>({active:false,moved:false,startX:0,startY:0,pointerId:-1});
  const suppressClickRef=useRef(false);
  const statusTimer=useRef<number|undefined>(undefined);
@@ -20,41 +23,43 @@ function Widget(){
   if(duration)statusTimer.current=window.setTimeout(()=>bridge.status(''),duration);
  }
  useEffect(()=>bridge.onToggle(()=>toggle.current()),[]);
+ useEffect(()=>{void prepareSpeech().catch(()=>{});},[]);
  async function start(){
-  if(recorder.current?.state==='recording'){recorder.current.stop();return;}
+  if(stopRecording.current){stopRecording.current();return;}
   if(busy.current)return;
-  busy.current=true;showStatus('');setState('Connecting');setMessage('Checking speech service...');
+  busy.current=true;showStatus('');setState('Connecting');setMessage('Preparing offline speech...');
   let stream:MediaStream|undefined;
   try{
    await bridge.captureTarget();
-   const health=await bridge.request('/api/health');
-   if(!health.data.speechConfigured)throw Error('Speech service unavailable. Check your backend connection.');
+   await prepareSpeech();
    stream=await navigator.mediaDevices.getUserMedia({audio:true});
-   const r=new MediaRecorder(stream,{mimeType:'audio/webm'});recorder.current=r;const chunks:Blob[]=[];
-   r.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
-   r.onerror=()=>{r.onstop=null;stream?.getTracks().forEach(t=>t.stop());clearTimeout(timer.current);busy.current=false;showStatus('Try again',2000);setState('Ready');setMessage('Recording failed. Please retry.');};
-   r.onstop=async()=>{
-    clearTimeout(timer.current);stream?.getTracks().forEach(t=>t.stop());setState('Processing');
+   const finish=await startDesktopSpeech(stream);
+   const stop=async()=>{
+    stopRecording.current=null;
+    clearTimeout(timer.current);
+    setState('Processing');
+    showStatus('Transcribing');
+    stream?.getTracks().forEach(t=>t.stop());
     try{
-     const bytes=new Uint8Array(await new Blob(chunks,{type:'audio/webm'}).arrayBuffer());
-     if(!bytes.length){showStatus('Didn’t catch it',2000);setMessage('No speech captured.');return;}
-     showStatus('Transcribing');
-     const base64Chunks:string[]=[];
-     for(let i=0;i<bytes.length;i+=8192)base64Chunks.push(String.fromCharCode(...bytes.subarray(i,i+8192)));
-     const reply=await bridge.request('/api/v1/speech/transcribe',{audio:btoa(base64Chunks.join('')),mimeType:'audio/webm'});
-     if(reply.status===422 || (reply.status===200 && !reply.data.transcript?.trim())){showStatus('Didn’t catch it',2000);setMessage('No speech captured.');return;}
-     if(reply.status!==200)throw Error(reply.data.error||'Transcription failed');
-     showStatus('Formatting');
-     setOutput(reply.data.transcript);
-     const result=await engine.interpretText(reply.data.transcript, bridge.confirmCorrection);
-     setOutput(result.outputText);
-     if(result.clarifications.length){setMessage(result.statusNote+' Review and copy when ready.');}
-     else {const placement=await bridge.insert(result.outputText);setMessage(placement.inserted?result.statusNote:placement.message);}
+     const text=(await finish()).trim();
+     if(!text){showStatus('Didn’t catch it',2000);setMessage('No speech captured.');return;}
+     setOutput(text);
+     if(extractMarkedSpans(text).length){
+      showStatus('Formatting');
+      const result=await engine.interpretText(text,bridge.confirmCorrection);
+      setOutput(result.outputText);
+      if(result.clarifications.length){setMessage(result.statusNote+' Review and copy when ready.');showStatus('');return;}
+     }
+     const placement=await bridge.insert(output.current);
+     setMessage(placement.inserted?'Text inserted.':placement.message);
      showStatus('');
-    }catch(e:any){showStatus('Try again',2000);setMessage(e.message);}finally{busy.current=false;setState('Ready');}
+    }catch(e:any){showStatus('Try again',2000);setMessage(e.message);}
+    finally{busy.current=false;setState('Ready');}
    };
-   r.start();setState('Listening');showStatus('Listening',2000);setMessage('Say "as formula" for chemistry. Stops after 25 seconds.');timer.current=setTimeout(()=>{if(r.state==='recording')r.stop();},25000);
-  }catch(e:any){stream?.getTracks().forEach(t=>t.stop());busy.current=false;showStatus('Try again',2000);setState('Ready');setMessage(e.message);}
+   stopRecording.current=stop;
+   setState('Listening');showStatus('Listening',2000);setMessage('Listening locally.');
+   timer.current=setTimeout(stop,25000);
+  }catch(e:any){stream?.getTracks().forEach(t=>t.stop());busy.current=false;setState('Ready');showStatus('Try again',2000);setMessage(e.message);}
  }
  toggle.current=start;
  const listening = state === 'Listening';
