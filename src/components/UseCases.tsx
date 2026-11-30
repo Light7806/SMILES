@@ -5,7 +5,7 @@ import { Reveal } from './Reveal.tsx';
 
 const EXAMPLES = [
   {
-    before: 'today we learnt about h two s o four and h two o',
+    before: 'today we learnt about h two s o four as formula and h two o as formula',
     after: (
       <>
         Today we learnt about <mark>H₂SO₄</mark> and <mark>H₂O</mark>.
@@ -13,7 +13,7 @@ const EXAMPLES = [
     ),
   },
   {
-    before: 'al two s o four three reacts with calcium o h twice',
+    before: 'al two s o four three as formula reacts with calcium o h twice as formula',
     after: (
       <>
         <mark>Al₂(SO₄)₃</mark> reacts with <mark>Ca(OH)₂</mark>.
