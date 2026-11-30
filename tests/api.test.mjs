@@ -31,14 +31,14 @@ test('valid model output passes through without automatic balancing', async () =
 });
 test('invalid model formula cannot reach the canvas', async () => {
   await withServer({apiKey: 'test-secret', fetchImpl: async () => Response.json({candidates: [{content: {parts: [{text: JSON.stringify({kind: 'formula', reactants: ['Ca(OH]2'], products: [], arrow: 'forward'})}]}}]})}, async post => {
-    const result = await post('calcium hydroxide as formula');
+    const result = await post('the hydroxide of slaked lime as formula');
     assert.equal(result.status, 502);
     assert.ok(!JSON.stringify(result).includes('test-secret'));
   });
 });
 test('provider error bodies never expose keys', async () => {
   await withServer({apiKey: 'test-secret', fetchImpl: async () => new Response('test-secret provider details', {status: 403})}, async post => {
-    const result = await post('water as formula');
+    const result = await post('dihydrogen monoxide molecule as formula');
     assert.equal(result.status, 502);
     assert.ok(!JSON.stringify(result).includes('test-secret'));
   });

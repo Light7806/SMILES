@@ -14,6 +14,24 @@ import {
   unicodeDocumentToLatex,
 } from '../src/lib/chemFormat.ts';
 
+test('spoken group descriptions, coefficients and nested letters survive paragraph conversion', () => {
+  for (const [speech, expected] of [
+    ['Calcium with two hydroxide groups, as a formula', 'Ca(OH)₂'],
+    ['aluminium with 3 nitrate groups as formula', 'Al(NO₃)₃'],
+    ['Two H two plus O two equals two H two O as formula', '2H₂ + O₂ = 2H₂O'],
+    ['Two H two plus O two equals too H two O as formula', '2H₂ + O₂ = 2H₂O'],
+    ['K four, open square bracket, F E, open parenthesis, C and, close parenthesis six, close square bracket, dot three H two O, as a formula', 'K₄[Fe(CN)₆]·3H₂O'],
+  ]) {
+    const prefix = 'Today I studied ';
+    const [span] = extractMarkedSpans(prefix + speech);
+    assert.equal(span.start, prefix.length, speech);
+    const parsed = resolveLocalChemistry(span.queryText);
+    assert.ok(parsed, speech);
+    assert.equal(formatExpressionUnicode({ ...parsed, kind: parsed.products.length ? 'equation' : 'formula',
+      operator: detectOperatorPreference(span.queryText, parsed.arrow) }), expected);
+  }
+});
+
 test('as formula preserves the full spoken equals equation after an unmarked sentence', () => {
   const prefix = 'An earlier attempt. ';
   const phrase = 'Mgcl2 plus 2 and aoh equals to mg parenthesis oh 2 plus 2 NaCl as formula';

@@ -116,12 +116,24 @@ function gcd(a, b) {
   return b === 0 ? a : gcd(b, a % b);
 }
 
+export function resolveGroupDescription(text) {
+  const match = /^(\w+) with (one|two|three|four|[1-4]) ([a-z ]+) groups?$/.exec(normalizeLookupName(text));
+  if (!match) return null;
+  const cation = CATIONS.get(match[1]);
+  const anion = ANIONS.get(match[3]);
+  const count = Number(match[2]) || ['one', 'two', 'three', 'four'].indexOf(match[2]) + 1;
+  if (!cation || !anion?.poly || cation.charge !== count * anion.charge) return null;
+  return cation.symbol + (count === 1 ? anion.symbol : `(${anion.symbol})${count}`);
+}
+
 export function resolveCompoundByName(rawName) {
   if (typeof rawName !== 'string') return null;
   const key = normalizeLookupName(rawName).replace(/\s*\(\s*(i{1,3}|iv|1|2|3|4)\s*\)/g, '($1)');
   if (!key) return null;
   const known = names.get(key);
   if (known) return known;
+  const description = resolveGroupDescription(key);
+  if (description) return description;
 
   const words = key.split(' ');
   if (words.length === 3 && /^(?:i{1,3}|iv|1|2|3|4|one|two|three|four)$/.test(words[1])) {
@@ -189,6 +201,7 @@ function parseNotationInternal(text, allowFormulaCompoundNames = false) {
     .replace(/\b(?:open|left)\s+(?:parenthesis|parentheses|round\s+brackets?)\b/gi, '(')
     .replace(/\b(?:close|closed|right)\s+(?:parenthesis|parentheses|round\s+brackets?)\b/gi, ')')
     .replace(/\b(?:reversible\s+arrow|equilibrium\s+arrow)\b/gi, '⇌')
+    .replace(/\bequals?\s+too\b/gi, '→ 2 ')
     .replace(/\b(?:equals?\s+to|equals?|gives?|yields?|produces?|forward\s+arrow|arrow)\b/gi, '→')
     .replace(/\bplus\b/gi, '+').replace(/\bdot\b/gi, '·')
     .replace(new RegExp('\\b(' + numbers.join('|') + ')\\b', 'gi'), word => String(numbers.indexOf(word.toLowerCase())));
@@ -202,6 +215,8 @@ function parseNotationInternal(text, allowFormulaCompoundNames = false) {
     .replace(/\bopen\s+brackets?\b/gi, '(')
     .replace(/\bclose[ds]?\s+brackets?\b/gi, ')')
     .replace(/\s*,\s*/g, ' ');
+  // In a spelled-out group, speech recognition can hear the letter N as "and".
+  body = body.replace(/\(\s*c\s+and\s*\)/gi, '(CN)');
   body = body
     .replace(/\bparenthes(?:is|es)\s+o\s*h\s+(\d+)\b/gi, '(OH)$1')
     .replace(/\bparenthes(?:is|es)\s+o\s*h\s+twice\b/gi, '(OH)2')
@@ -255,7 +270,10 @@ function parseNotationInternal(text, allowFormulaCompoundNames = false) {
   if (sides.length > 2 || !body) return null;
   const reactants = sides[0].split('+');
   const products = sides.length === 2 ? sides[1].split('+') : [];
-  try { return validateInterpretation({kind: 'formula', reactants, products, arrow: body.includes('⇌') ? 'reversible' : 'forward', assumption}); }
+  try {
+    const parsed = validateInterpretation({kind: 'formula', reactants, products, arrow: body.includes('⇌') ? 'reversible' : 'forward', assumption});
+    return parsed;
+  }
   catch { return null; }
 }
 

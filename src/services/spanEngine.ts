@@ -1,4 +1,5 @@
 import type { MarkedSpan, SpanReplacement } from '../types/smiles.ts';
+import { resolveGroupDescription } from '../../server/exact-notation.mjs';
 
 const MARKER_REGEX = /\bas\s+(?:a\s+|an\s+)?(formula|equation)\b|(?:का|की|का\s+केमिकल)\s+(फ़ॉर्मूला|फॉर्मूला|फार्मूला|सूत्र|समीकरण)(?:\s+(?:लिखो|लिखें|लिखिए))?|\b(?:ka|ki)\s+(formula|equation)\b/gi;
 
@@ -162,6 +163,9 @@ function shouldKeepFormulaStopCollision(
   const nextNextClean = cleanTokenWord(tokens[idx + 2]?.word || '');
 
   if (cleanWord === 'and') {
+    if (/^c$/i.test(prevWord) && /^\s*,?\s*(?:close|right)\s+parenthes/i.test(
+      tokens.slice(idx + 1, idx + 4).map(t => t.word).join(' ')
+    )) return true;
     if (nextClean === 'aoh' || (nextClean === 'a' && nextNextClean === 'o')) {
       return true;
     }
@@ -212,6 +216,10 @@ function findFormulaSpanStart(
   const lowerTrimmed = trimmedRight.toLowerCase();
 
   if (requestedKind === 'formula') {
+    const description = /\b\w+\s+with\s+\w+\s+[a-z ]+?\s+groups?\s*,?$/i.exec(trimmedRight);
+    if (description && resolveGroupDescription(description[0].replace(/,$/, '').trim())) {
+      return clauseStart + description.index;
+    }
     for (const phrase of SPECIAL_CHEMICAL_PHRASES) {
       if (lowerTrimmed.endsWith(phrase)) {
         const idx = trimmedRight.length - phrase.length;
@@ -247,6 +255,13 @@ function findFormulaSpanStart(
     if (token.word === ',') {
       const prevWord = cleanTokenWord(tokens[idx - 1]?.word || '');
       const nextWord = cleanTokenWord(tokens[idx + 1]?.word || '');
+      if (requestedKind === 'formula' && (
+        (prevWord === 'and' && nextWord === 'close' && cleanTokenWord(tokens[idx - 2]?.word || '') === 'c') ||
+        (/^(?:open|close|left|right)$/.test(nextWord) && (isChemicalTokenNeighbor(prevWord) || DIGIT_OR_COUNT_WORD.test(prevWord))) ||
+        (/^(?:parentheses|parenthesis|bracket|brackets)$/.test(prevWord) &&
+          (!nextWord || isChemicalTokenNeighbor(nextWord) || nextWord === 'dot')) ||
+        (!nextWord && isChemicalTokenNeighbor(prevWord))
+      )) continue;
       const hasOperatorBeforeComma = tokens
         .slice(0, idx)
         .some((t) =>
