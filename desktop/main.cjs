@@ -27,6 +27,11 @@ app.on('second-instance',()=>{
 app.whenReady().then(()=>{
   configPath=path.join(app.getPath('userData'),'settings.json');
   try {config=JSON.parse(fs.readFileSync(configPath,'utf8'));} catch {config={backend:defaultBackend,microphone:false};}
+  if (!config.backendMigrated && defaultBackend.startsWith('https://')) {
+    if (config.backend === 'http://127.0.0.1:3000') config.backend = defaultBackend;
+    config.backendMigrated = true;
+    fs.writeFileSync(configPath,JSON.stringify(config));
+  }
   const bounds=screen.getPrimaryDisplay().workArea;
   const startPos=Number.isFinite(config.x)&&Number.isFinite(config.y)
     ? clampToDisplay(config.x,config.y)
